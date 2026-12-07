@@ -1,0 +1,126 @@
+# Cas_RNN: cascaded sequence models for long electromagnetic time-domain responses
+
+A full-wave time-domain simulation (CST, FDTD) of a metasurface has to run until the
+field rings down. This repo tests whether a model can **read the early part of the
+response and predict the rest**, so the simulation can be stopped early.
+
+The long horizon is split into stages. Stage 1 predicts the next segment from the observed
+prefix. Each later stage predicts the following segment from the previous stage's output.
+The stages are trained jointly or stage by stage. The idea comes from cascaded-GRU
+forecasting; this repo carries it over to RNN, SegRNN, PatchTST and foundation-model
+backbones, on four datasets.
+
+**Read [REPORT.md](REPORT.md) for the results and what they mean.** The short version:
+
+* On the **freeform** dataset, a closed-form per-channel linear map (ridge, test MSE 0.035)
+  beats every trained network: 0.077 for PatchTST and 0.089 for the BA / dual-branch model.
+* The 400-sample context ends 23 samples **before the pulse peak**. Accuracy depends mostly
+  on whether the context crosses that peak. This is the "sweep the input length" item from
+  the slides, now done:
+  [docs/figs/prefix_sweep_ols.png](docs/figs/prefix_sweep_ols.png).
+* The `InterBatchAttention` used by the `BA_*` models does **not** attend across samples. It
+  attends over time inside each sample. Run `utils/check_batch_attention.py` to check. Only
+  the 2024 `model/ba_at.py` does real batch attention.
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `model/` | All architectures: `RNN`, `SegRNN`, `PatchTST` (RevIN + patching), their `BA_*` variants, `PatchTST_CA` (time + channel attention), `BA_Patch_dual` (time + spectrum branches), `Dual_patchtst` (time series + 64×64 geometry image via FiLM), `PINN_damped_osc`, early attention / seq2seq experiments |
+| `dataset_process/` | `EMDataset` loader for every `.mat` dataset; on-the-fly OptoLLM (1M) trace generator and its checks |
+| `freeform_train/` | **Main line.** Freeform metasurface, 3 channels (xx, xy, yy). One folder per model family: `PatchTST/` (cascade, ridge-residual), `BA_PatchTST/` (BA / dual-branch), `Stru+time/` (time + geometry image), `GRU/`, `PINN/`, `Timer/` (Sundial / Timer / TimesFM / MOMENT / TimeMoE fine-tuning) |
+| `meta_train/` | Dielectric metamaterial (single channel): RNN, SegRNN, PatchTST and BA variants, plus the 2024 seq2seq / attention experiments and the reference cascaded-GRU models (`fully_trained_model/`) |
+| `graphene_train/` | Graphene dataset (single channel, length 600), the same model families |
+| `utils/` | Analysis: FFT ↔ S-parameter recovery, ACF/PACF, SVD / FID mode fits, OLS baselines, prefix-length sweep, batch-attention check. Small result figures are in `utils/results/` and `utils/figs/` |
+| `tv_fdtd/` | Side study: time-varying photonics screen in Lumerical (C++ time-varying Drude plugin, TMM / TCMT cross-checks) |
+| `CST/` | Python automation for CST Studio (parameter sweeps, time-signal export). Windows paths are hard-coded in `user_setting.py` |
+| `docs/figs/` | Figures made for the report |
+
+Every training folder keeps its `logs/loss_log.txt` and its `figs/`. Checkpoints are not
+in the repo (see below).
+
+## Data
+
+The datasets are **not** in the repo (2.9 GB). Put them under `dataset/`:
+
+| File | Variables | Shape | Used by |
+|---|---|---|---|
+| `freeform_data.mat` | `train`, `test`, `img_train`, `img_test`, `t`, `channel_names` | 50000/10000 × 3 × 2000, images 64×64, dt = 0.1 fs | `freeform_train/*` |
+| `dataset.mat` ("New_Dielectric") | `train_data`, `test_data` | 12000 / 2999 × 2500 | `meta_train/{RNN,BA_RNN,PatchTST,BA_PatchTST}` |
+| `Ex_data_average_final_set.mat` ("Dielectric") | `Ex_train_a`, `Ex_test_a` | 4000 / 1000 × 2500 | `meta_train/{SegRNN,BA_SegRNN}`, `fully_trained_model` |
+| `raw_data/raw_data/raw_data.mat` | freeform spectra (61 pts, 600–1200 nm) | — | S-parameter recovery in `test.py` scripts |
+| `graphene_train/data_process/dataset_app3_new_5_diff.mat` | `train_m5`, `test_m5` | 800 / 200 × 600 | `graphene_train/*` |
+
+`dataset/input_fs.txt` (the CST excitation pulse) and `dataset/substrate_time.txt` are
+small and are included.
+
+The freeform traces are not raw time-domain simulations. They are
+`Re IFFT[S(f) · X(f)]`, where S(f) is the simulated 600–1200 nm spectrum and X(f) is the
+CST pulse. `EMDataset` multiplies freeform data by 10 and dielectric data by 1000. Every
+MSE in the logs is in those scaled units.
+
+## Environment
+
+Tested with Python 3.11, PyTorch 2.10 (CUDA 12.6) and an RTX 4090.
+
+```bash
+pip install torch torchvision numpy scipy matplotlib tqdm
+# optional, only for freeform_train/Timer:
+pip install transformers accelerate peft momentfm
+# optional, only for freeform_train/Timer/train.py (TimesFM backbone):
+git clone https://github.com/google-research/timesfm freeform_train/Timer/timesfm
+```
+
+`tv_fdtd/` needs Lumerical 2025 R2 (`lumapi`). `CST/` needs the CST Studio Python
+libraries.
+
+> **On the lab workstation, pin jobs:** `taskset -c 0-7,12-31 python ...`. Logical CPUs 8–11
+> are unstable and cause random core dumps inside torch. `freeform_train/PatchTST/run_with_retry.sh`
+> does this for you.
+
+## How to run
+
+Freeform scripts resolve the data path relative to their own folder, so run them from that
+folder:
+
+```bash
+# PatchTST cascade, 0:400 -> 400:1200 in four 200-sample stages
+cd freeform_train/PatchTST && python trian.py --dataset Freeform --epochs 50
+# ridge prior + PatchTST on the residual (add --use_geom for the geometry image)
+cd freeform_train/PatchTST && python train_residual.py
+# BA / dual-branch PatchTST, joint training on the concatenated loss
+cd freeform_train/BA_PatchTST && python train.py --model_type BA_Patch_dual --mode joint
+# time series + geometry image
+cd freeform_train/Stru+time && python train.py
+# GRU cascade, PINN
+cd freeform_train/GRU && python train.py
+cd freeform_train/PINN && python train.py
+```
+
+Each folder has a `test.py` that reloads the checkpoints, plots a test sample and recovers
+S(f) by FFT. The OptoLLM 1M set can be used with `trian.py --dataset OptoLLM` or
+`Stru+time/train.py --data_source optollm`.
+
+The dielectric and graphene scripts use paths relative to the repo root:
+
+```bash
+python meta_train/PatchTST/train.py      # set Dataset = 'New_Dielectric' / 'Dielectric' at the top
+python graphene_train/PatchTST/train.py
+```
+
+Analysis used in the report (run from the repo root):
+
+```bash
+python utils/prefix_sweep_ols.py                              # Fig. 1 of the report, ~1 min
+CUDA_VISIBLE_DEVICES="" python utils/check_batch_attention.py # BA check, seconds
+```
+
+## Not in the repo
+
+* Datasets (`*.mat`, `raw_data.zip`), see above.
+* Checkpoints (`*.ckpt`, `*.pt`, `*.pkl`, `*.safetensors`, about 3 GB). They stay on the lab
+  workstation next to each training script, under `models/`.
+* `tv_fdtd` raw screen outputs (`*.npz`, 120 MB) and Lumerical project / engine-log files.
+  The engine logs contain license-server session tokens. The analysis log and
+  `results_table.csv` are included.
+* The third-party `timesfm` clone and the CST virtualenv.

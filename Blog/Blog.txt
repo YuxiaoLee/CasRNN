@@ -1,0 +1,4 @@
+03.25.2025
+1.for single channel time signal, PatchTST can have good performance in large dataset in simulation time and performance
+
+2.Try use multi channel time signal.

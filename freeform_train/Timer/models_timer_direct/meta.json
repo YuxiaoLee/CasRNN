@@ -1,0 +1,9 @@
+{
+  "model_name": "thuml/sundial-base-128m",
+  "use_lora": true,
+  "input_len": 400,
+  "pred_len": 800,
+  "channel": 0,
+  "use_mean": false,
+  "head_dropout": 0.1
+}

@@ -1,0 +1,375 @@
+import os
+import sys
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..','..')))
+import torch.onnx
+from torchvision import transforms
+from torch import nn
+import torch.nn.init as init
+from dataset_process.dataset_full_test_1 import EMDataset
+import matplotlib.pyplot as plt
+from model import PatchTST
+import random
+import numpy as np
+
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
+
+def set_seed(seed=42):
+    random.seed(seed)         # Python 内置 random 生成器
+    np.random.seed(seed)      # Numpy 随机数生成器
+    torch.manual_seed(seed)   # PyTorch CPU 随机种子
+    torch.cuda.manual_seed(seed)  # PyTorch GPU 随机种子（单个 GPU）
+    torch.cuda.manual_seed_all(seed)  # PyTorch 多 GPU（如果有的话）
+
+    # 保证 cudNN 计算确定性
+    torch.backends.cudnn.deterministic = True  
+    torch.backends.cudnn.benchmark = False  
+
+set_seed(42)  # 固定随机种子
+
+cwd = os.getcwd()
+
+Dataset = 'New_Dielectric'  # 是否使用新的数据(True) or 旧数据(False)
+
+
+if Dataset == 'New_Dielectric':
+    filename = './dataset/dataset.mat'  ##load the .mat file to the current directory and change the name here
+    HV_input1 = 'train_data'  # 新数据的变量名
+elif Dataset == 'Dielectric':
+    filename = './dataset/Ex_data_average_final_set.mat'
+    HV_input1 = 'Ex_train_a'
+
+dir = os.path.join(cwd,filename)
+
+
+eval_batch_size = 64
+lr = 0.0003
+epochs = 50
+full_dataset = EMDataset(dir, HV_input1, 'train', transform=transforms.ToTensor(), dataset = Dataset)
+train_size = int(0.8 * len(full_dataset))
+val_size = len(full_dataset) - train_size
+train_dataset, val_dataset = torch.utils.data.random_split(full_dataset, [train_size, val_size])
+
+train_loader = torch.utils.data.DataLoader(train_dataset, batch_size=eval_batch_size, shuffle=True)
+val_loader = torch.utils.data.DataLoader(val_dataset, batch_size=eval_batch_size, shuffle=False)
+
+
+input_dim = 1  # Multivariate time series
+patch_len = 16
+d_model = 256
+num_heads = 16
+ff_dim = 512
+num_layers = 4
+
+if Dataset == 'New_Dielectric':
+    model1 = PatchTST.Patchtst(input_dim, patch_len, d_model, num_heads, ff_dim, num_layers, 400, 400).to(device)
+    model2 = PatchTST.Patchtst(input_dim, patch_len, d_model, num_heads, ff_dim, num_layers, 400, 400).to(device)
+    model3 = PatchTST.Patchtst(input_dim, patch_len, d_model, num_heads, ff_dim, num_layers, 400, 400).to(device)
+    model4 = PatchTST.Patchtst(input_dim, patch_len, d_model, num_heads, ff_dim, num_layers, 800, 800).to(device)
+else:
+    model1 = PatchTST.Patchtst(input_dim, patch_len, d_model, num_heads, ff_dim, num_layers, 200, 200).to(device)
+    model2 = PatchTST.Patchtst(input_dim, patch_len, d_model, num_heads, ff_dim, num_layers, 400, 400).to(device)
+    model3 = PatchTST.Patchtst(input_dim, patch_len, d_model, num_heads, ff_dim, num_layers, 800, 800).to(device)
+
+
+# model1.apply(init_weights)
+# model2.apply(init_weights)
+# model3.apply(init_weights)
+
+criterion = nn.MSELoss()
+if Dataset == 'New_Dielectric':
+
+    optimizer1 = torch.optim.Adam(model1.parameters(), lr=lr)
+    optimizer2 = torch.optim.Adam(model2.parameters(), lr=lr)
+    optimizer3 = torch.optim.Adam(model3.parameters(), lr=lr)
+    optimizer4 = torch.optim.Adam(model4.parameters(), lr=lr)
+    scheduler1 = torch.optim.lr_scheduler.OneCycleLR(optimizer1, max_lr=lr, steps_per_epoch=len(train_loader), epochs=epochs)
+    scheduler2 = torch.optim.lr_scheduler.OneCycleLR(optimizer2, max_lr=lr, steps_per_epoch=len(train_loader), epochs=epochs)
+    scheduler3 = torch.optim.lr_scheduler.OneCycleLR(optimizer3, max_lr=lr, steps_per_epoch=len(train_loader), epochs=epochs)
+    scheduler4 = torch.optim.lr_scheduler.OneCycleLR(optimizer4, max_lr=lr, steps_per_epoch=len(train_loader), epochs=epochs)
+
+else:
+    optimizer1 = torch.optim.Adam(model1.parameters(), lr=lr)
+    optimizer2 = torch.optim.Adam(model2.parameters(), lr=lr)
+    optimizer3 = torch.optim.Adam(model3.parameters(), lr=lr)
+    scheduler1 = torch.optim.lr_scheduler.OneCycleLR(optimizer1, max_lr=lr, steps_per_epoch=len(train_loader), epochs=epochs)
+    scheduler2 = torch.optim.lr_scheduler.OneCycleLR(optimizer2, max_lr=lr, steps_per_epoch=len(train_loader), epochs=epochs)
+    scheduler3 = torch.optim.lr_scheduler.OneCycleLR(optimizer3, max_lr=lr, steps_per_epoch=len(train_loader), epochs=epochs)
+
+total_loss = []
+val_total_loss = []
+for epoch in range(epochs):
+    if Dataset == 'New_Dielectric':
+        model1.train()
+        model2.train()
+        model3.train()
+        model4.train()
+        loss_sum = 0
+        lr1 = scheduler1.get_last_lr()[0]
+        for batch_idx, (ori_data) in enumerate(train_loader):
+            # data = ori_data[:, :, 100:300]
+            # targets = ori_data[:, :, 300:1700]
+            data = ori_data[:, :, 100:500]
+            targets = ori_data[:, :, 500:2500]
+            data = data.permute(0,2,1)
+            targets = targets.permute(0,2,1)
+            #print(data.shape) [128, 200, ,1] [batch_size, seq, value]
+            data = data.to(device)
+            targets = targets.to(device)
+            batch_size = targets.shape[1]
+            outputs1 = model1(data)
+            data1 = torch.cat((data,outputs1),dim=1)
+            # outputs2 = model2(data1)
+            # data2 = torch.cat((data1,outputs2),dim=1)
+            # outputs3 = model3(data2)
+            # output = torch.cat((outputs1, outputs2, outputs3), dim=1)
+            outputs2 = model2(outputs1)
+            outputs3 = model3(outputs2)
+            data1 = torch.cat((outputs2,outputs3),dim=1)
+            outputs4 = model4(data1)
+            output = torch.cat((outputs1,outputs2,outputs3,outputs4),dim=1)
+            loss = criterion(output, targets)
+            #print(device)
+            #print(f'epoch{epoch}, loss:{loss}')
+
+            optimizer1.zero_grad()
+            optimizer2.zero_grad()
+            optimizer3.zero_grad()
+            optimizer4.zero_grad()
+            loss.backward()
+            optimizer1.step()
+            optimizer2.step()
+            optimizer3.step()
+            optimizer4.step()
+            loss_sum += loss
+            scheduler1.step()
+            scheduler2.step()
+            scheduler3.step()
+            scheduler4.step()
+
+
+        train_loss = loss_sum.item() / (batch_idx + 1)
+        total_loss.append(train_loss)
+
+        # 验证
+        model1.eval()
+        model2.eval()
+        model3.eval()
+        model4.eval()
+        val_loss_sum = 0.
+        with torch.no_grad():
+            for val_batch_idx, (ori_data) in enumerate(val_loader):
+                data = ori_data[:, :, 100:500]
+                targets = ori_data[:, :, 500:2500]
+                data = data.permute(0, 2, 1).to(device)
+                targets = targets.permute(0, 2, 1).to(device)
+
+                output1 = model1(data)
+                output2 = model2(output1)
+                output3 = model3(output2)
+                data1 = torch.cat((output2, output3), dim=1)
+                output4 = model4(data1)
+                output = torch.cat((output1, output2, output3, output4), dim=1)
+                val_loss_sum += criterion(output, targets).item()
+
+        val_loss = val_loss_sum / (val_batch_idx + 1)
+        val_total_loss.append(val_loss)
+        print(f"Epoch [{epoch + 1}/50], lr:{lr1}, Train Loss: {train_loss:.4f}, Val Loss: {val_loss:.4f}")
+        folder_name = './meta_train/PatchTST/models'
+        if not os.path.exists(folder_name):
+            os.makedirs(folder_name)
+
+        torch.save(model1.state_dict(), './meta_train/PatchTST/models/ND_model1.ckpt')
+        torch.save(model2.state_dict(), './meta_train/PatchTST/models/ND_model2.ckpt')
+        torch.save(model3.state_dict(), './meta_train/PatchTST/models/ND_model3.ckpt')
+        torch.save(model4.state_dict(), './meta_train/PatchTST/models/ND_model4.ckpt')
+    else:
+        model1.train()
+        model2.train()
+        model3.train()
+        loss_sum = 0
+        lr1 = scheduler1.get_last_lr()[0]
+        for batch_idx, (ori_data) in enumerate(train_loader):
+            data = ori_data[:, :, 100:300]
+            targets = ori_data[:, :, 300:1700]
+            data = data.permute(0,2,1)
+            targets = targets.permute(0,2,1)
+            #print(data.shape) [128, 200, ,1] [batch_size, seq, value]
+            data = data.to(device)
+            targets = targets.to(device)
+            batch_size = targets.shape[1]
+            outputs1 = model1(data)
+            data1 = torch.cat((data,outputs1),dim=1)
+            outputs2 = model2(data1)
+            data2 = torch.cat((data1,outputs2),dim=1)
+            
+            outputs3 = model3(data2)
+            output = torch.cat((outputs1, outputs2, outputs3), dim=1)
+            loss = criterion(output, targets)
+            #print(device)
+            #print(f'epoch{epoch}, loss:{loss}')
+
+            optimizer1.zero_grad()
+            optimizer2.zero_grad()
+            optimizer3.zero_grad()
+            loss.backward()
+            optimizer1.step()
+            optimizer2.step()
+            optimizer3.step()
+            loss_sum += loss
+            scheduler1.step()
+            scheduler2.step()
+            scheduler3.step()
+        train_loss = loss_sum.item() / (batch_idx + 1)
+        total_loss.append(train_loss)
+        # 验证
+
+        model1.eval()
+        model2.eval()
+        model3.eval()
+        val_loss_sum = 0.
+        with torch.no_grad():
+            for val_batch_idx, (ori_data) in enumerate(val_loader):
+                data = ori_data[:, :, 100:300]
+                targets = ori_data[:, :, 300:1700]
+                data = data.permute(0, 2, 1).to(device)
+                targets = targets.permute(0, 2, 1).to(device)
+
+                output1 = model1(data)
+                data1 = torch.cat((data,output1),dim=1)
+                output2 = model2(data1)
+                data2 = torch.cat((data1,output2),dim=1)
+                output3 = model3(data2)
+                output = torch.cat((output1, output2, output3), dim=1)
+                val_loss_sum += criterion(output, targets).item()
+        val_loss = val_loss_sum / (val_batch_idx + 1)
+        val_total_loss.append(val_loss)
+        print(f"Epoch [{epoch + 1}/50], lr:{lr1}, Train Loss: {train_loss:.4f}, Val Loss: {val_loss:.4f}")
+        folder_name = './meta_train/PatchTST/models'
+        if not os.path.exists(folder_name):
+            os.makedirs(folder_name)
+
+        torch.save(model1.state_dict(), './meta_train/PatchTST/models/model1.ckpt')
+        torch.save(model2.state_dict(), './meta_train/PatchTST/models/model2.ckpt')
+        torch.save(model3.state_dict(), './meta_train/PatchTST/models/model3.ckpt')
+
+
+
+
+            
+
+base_dir = os.path.dirname(os.path.abspath(__file__))
+logs_dir = os.path.join(base_dir, "logs")
+
+# 创建日志目录
+os.makedirs(logs_dir, exist_ok=True)
+
+# 生成保存文件的路径
+file_path = os.path.join(logs_dir, "loss_log.txt")
+
+# 保存文件
+with open(file_path, "w") as file:
+    for epoch, (train_l, val_l) in enumerate(zip(total_loss, val_total_loss), 1):
+        file.write(f"Epoch {epoch}, Train Loss: {train_l:.4f}, Val Loss: {val_l:.4f}")
+        file.write("\n")
+
+
+plt.figure()
+plt.plot(total_loss, label='Training Loss')
+plt.plot(val_total_loss, label='Validation Loss')
+plt.xlabel('Epoch')
+plt.ylabel('Loss')
+plt.title('Training and Validation Loss')
+plt.legend()
+plt.grid(True)
+plt.tight_layout()
+plt.show()
+
+folder_name = './models'
+if not os.path.exists(folder_name):
+    os.makedirs(folder_name)
+
+
+# test
+cwd = os.getcwd()
+if Dataset == 'New_Dielectric':
+    filename = './dataset/dataset.mat'  ##load the .mat file to the current directory and change the name here
+    HV_input1 = 'test_data'  ##variable name for the HV in the .mat.file
+
+else:
+    filename = './dataset/Ex_data_average_final_set.mat'  ##load the .mat file to the current directory and change the name here
+    HV_input1 = 'Ex_test_a'  ##variable name for the HV in the .mat.file
+
+
+dir = os.path.join(cwd, filename)
+
+test = EMDataset(dir, HV_input1, 'test', transform=transforms.ToTensor(), dataset = Dataset)
+dataloader = torch.utils.data.DataLoader(test, batch_size=64)
+if Dataset == 'New_Dielectric':
+    model1.load_state_dict(torch.load('./meta_train/PatchTST/models/ND_model1.ckpt', weights_only=True))
+    model2.load_state_dict(torch.load('./meta_train/PatchTST/models/ND_model2.ckpt', weights_only=True))
+    model3.load_state_dict(torch.load('./meta_train/PatchTST/models/ND_model3.ckpt', weights_only=True))
+    model4.load_state_dict(torch.load('./meta_train/PatchTST/models/ND_model4.ckpt', weights_only=True))
+    model1.eval()
+    model2.eval()
+    model3.eval()
+    model4.eval()
+    total_loss = 0.
+    with torch.no_grad():
+        for batch_idx, (ori_data) in enumerate(dataloader):
+            # data = ori_data[:, :,100:300]
+            # targets = ori_data[:, :, 300:1700]
+            data = ori_data[:, :,100:500]
+            targets = ori_data[:, :, 500:2500]
+            data = data.permute(0,2, 1)
+            targets = targets.permute(0,2,1)
+            data = data.to(device)
+            targets = targets.to(device)
+            batch_size = targets.shape[1]
+            output1 = model1(data) #0:125 -> 125:250
+            data1 = torch.cat((data,output1),dim=1)
+            # output2 = model2(data1) #0:250 -> 250:500
+            # data2 = torch.cat((data1,output2),dim=1)
+            # output3 = model3(data2) #0:500 -> 500:1000
+            # output = torch.cat((output1, output2, output3), dim=1)
+            # total_loss += criterion(output, targets)
+            output2 = model2(output1)
+            output3 = model3(output2)
+            data1 = torch.cat((output2,output3),dim=1)
+            output4 = model4(data1)
+            output = torch.cat((output1,output2,output3,output4),dim=1)
+            total_loss += criterion(output, targets)
+        #print(total_loss, batch_idx)
+        print(f"Test Loss: {total_loss.item()/(batch_idx+1):.4f}")
+else:
+    model1.load_state_dict(torch.load('./meta_train/PatchTST/models/model1.ckpt', weights_only=True))
+    model2.load_state_dict(torch.load('./meta_train/PatchTST/models/model2.ckpt', weights_only=True))
+    model3.load_state_dict(torch.load('./meta_train/PatchTST/models/model3.ckpt', weights_only=True))
+    model1.eval()
+    model2.eval()
+    model3.eval()
+    total_loss = 0.
+    with torch.no_grad():
+        for batch_idx, (ori_data) in enumerate(dataloader):
+            data = ori_data[:, :,100:300]
+            targets = ori_data[:, :, 300:1700]
+            data = data.permute(0,2, 1)
+            targets = targets.permute(0,2,1)
+            data = data.to(device)
+            targets = targets.to(device)
+            batch_size = targets.shape[1]
+            output1 = model1(data)
+            data1 = torch.cat((data,output1),dim=1)
+            output2 = model2(data1)
+            data2 = torch.cat((data1,output2),dim=1)
+            output3 = model3(data2)
+            output = torch.cat((output1, output2, output3), dim=1)
+            total_loss += criterion(output, targets)
+        print(f"Test Loss: {total_loss.item()/(batch_idx+1):.4f}")
+
+
+with open(file_path, "a") as file:
+    file.write(f"Test Loss: {total_loss.item()/(batch_idx+1):.4f}\n")
+
+
+
+

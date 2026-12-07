@@ -1,0 +1,265 @@
+Epoch 1 TrainLoss=0.097284 ValLoss=0.938964
+Epoch 2 TrainLoss=0.009704 ValLoss=0.796102
+Epoch 3 TrainLoss=0.006507 ValLoss=0.782892
+Epoch 4 TrainLoss=0.005542 ValLoss=0.800365
+Epoch 1 TrainLoss=0.445708 ValLoss=0.378872
+Epoch 2 TrainLoss=0.268818 ValLoss=0.231919
+Epoch 3 TrainLoss=0.222480 ValLoss=0.214060
+Epoch 4 TrainLoss=0.209785 ValLoss=0.204450
+Epoch 5 TrainLoss=0.201099 ValLoss=0.196398
+Epoch 6 TrainLoss=0.193999 ValLoss=0.190693
+Epoch 7 TrainLoss=0.188472 ValLoss=0.185211
+Epoch 8 TrainLoss=0.183769 ValLoss=0.182269
+Epoch 9 TrainLoss=0.179987 ValLoss=0.176716
+Epoch 10 TrainLoss=0.176362 ValLoss=0.173124
+Epoch 1 TrainLoss=0.105243 ValLoss=0.170875 TrainMode=teacher_forcing TFRatio=1.000000
+Epoch 2 TrainLoss=0.068943 ValLoss=0.152708 TrainMode=teacher_forcing TFRatio=0.888889
+Epoch 3 TrainLoss=0.073661 ValLoss=0.142774 TrainMode=teacher_forcing TFRatio=0.777778
+Epoch 4 TrainLoss=0.079368 ValLoss=0.135136 TrainMode=teacher_forcing TFRatio=0.666667
+Epoch 5 TrainLoss=0.085331 ValLoss=0.133017 TrainMode=teacher_forcing TFRatio=0.555556
+Epoch 6 TrainLoss=0.091892 ValLoss=0.126702 TrainMode=teacher_forcing TFRatio=0.444444
+Epoch 7 TrainLoss=0.099745 ValLoss=0.123397 TrainMode=teacher_forcing TFRatio=0.333333
+Epoch 8 TrainLoss=0.105411 ValLoss=0.119102 TrainMode=teacher_forcing TFRatio=0.222222
+Epoch 9 TrainLoss=0.111765 ValLoss=0.132818 TrainMode=teacher_forcing TFRatio=0.111111
+Epoch 10 TrainLoss=0.116743 ValLoss=0.114953 TrainMode=teacher_forcing TFRatio=0.000000
+Epoch 1 TrainLoss=0.105243 ValLoss=0.170875 TrainMode=teacher_forcing TFRatio=1.000000
+Epoch 2 TrainLoss=0.059231 ValLoss=0.160033 TrainMode=teacher_forcing TFRatio=0.979592
+Epoch 1 TrainLoss=0.154518 ValLoss=0.153634 TrainMode=teacher_forcing TFRatio=0.500000
+Epoch 2 TrainLoss=0.109898 ValLoss=0.146461 TrainMode=teacher_forcing TFRatio=0.489796
+Epoch 1 TrainLoss=0.474728 ValLoss=0.429499 TrainMode=teacher_forcing TFRatio=0.500000 Stage=1 PredLen=200
+Epoch 2 TrainLoss=0.320084 ValLoss=0.415089 TrainMode=teacher_forcing TFRatio=0.497487 Stage=1 PredLen=200
+Epoch 3 TrainLoss=0.290398 ValLoss=0.378613 TrainMode=teacher_forcing TFRatio=0.494975 Stage=1 PredLen=200
+Epoch 4 TrainLoss=0.271988 ValLoss=0.348779 TrainMode=teacher_forcing TFRatio=0.492462 Stage=1 PredLen=200
+Epoch 5 TrainLoss=0.256142 ValLoss=0.330724 TrainMode=teacher_forcing TFRatio=0.489950 Stage=1 PredLen=200
+Epoch 6 TrainLoss=0.239669 ValLoss=0.314675 TrainMode=teacher_forcing TFRatio=0.487437 Stage=1 PredLen=200
+Epoch 7 TrainLoss=0.234133 ValLoss=0.308080 TrainMode=teacher_forcing TFRatio=0.484925 Stage=1 PredLen=200
+Epoch 8 TrainLoss=0.226796 ValLoss=0.289733 TrainMode=teacher_forcing TFRatio=0.482412 Stage=1 PredLen=200
+Epoch 9 TrainLoss=0.219255 ValLoss=0.299605 TrainMode=teacher_forcing TFRatio=0.479899 Stage=1 PredLen=200
+Epoch 10 TrainLoss=0.213422 ValLoss=0.280985 TrainMode=teacher_forcing TFRatio=0.477387 Stage=1 PredLen=200
+Epoch 11 TrainLoss=0.208498 ValLoss=0.269016 TrainMode=teacher_forcing TFRatio=0.474874 Stage=1 PredLen=200
+Epoch 12 TrainLoss=0.203872 ValLoss=0.273246 TrainMode=teacher_forcing TFRatio=0.472362 Stage=1 PredLen=200
+Epoch 13 TrainLoss=0.199529 ValLoss=0.271790 TrainMode=teacher_forcing TFRatio=0.469849 Stage=1 PredLen=200
+Epoch 14 TrainLoss=0.195678 ValLoss=0.267222 TrainMode=teacher_forcing TFRatio=0.467337 Stage=1 PredLen=200
+Epoch 15 TrainLoss=0.191848 ValLoss=0.266584 TrainMode=teacher_forcing TFRatio=0.464824 Stage=1 PredLen=200
+Epoch 16 TrainLoss=0.192413 ValLoss=0.265748 TrainMode=teacher_forcing TFRatio=0.462312 Stage=1 PredLen=200
+Epoch 17 TrainLoss=0.190876 ValLoss=0.264068 TrainMode=teacher_forcing TFRatio=0.459799 Stage=1 PredLen=200
+Epoch 18 TrainLoss=0.186194 ValLoss=0.259351 TrainMode=teacher_forcing TFRatio=0.457286 Stage=1 PredLen=200
+Epoch 19 TrainLoss=0.184191 ValLoss=0.258203 TrainMode=teacher_forcing TFRatio=0.454774 Stage=1 PredLen=200
+Epoch 20 TrainLoss=0.182200 ValLoss=0.250563 TrainMode=teacher_forcing TFRatio=0.452261 Stage=1 PredLen=200
+Epoch 1 TrainLoss=0.356389 ValLoss=0.459480 Stage=1 PredLen=200
+Epoch 2 TrainLoss=0.187967 ValLoss=0.445771 Stage=1 PredLen=200
+Epoch 3 TrainLoss=0.164983 ValLoss=0.406186 Stage=1 PredLen=200
+Epoch 1 TrainLoss=0.356389 ValLoss=0.459480 Stage=1 PredLen=200
+Epoch 2 TrainLoss=0.187967 ValLoss=0.445771 Stage=1 PredLen=200
+Epoch 3 TrainLoss=0.164983 ValLoss=0.406186 Stage=1 PredLen=200
+Epoch 1 TrainLoss=0.356389 ValLoss=0.459480 Stage=1 PredLen=200
+Epoch 2 TrainLoss=0.187967 ValLoss=0.445771 Stage=1 PredLen=200
+Epoch 3 TrainLoss=0.164983 ValLoss=0.406186 Stage=1 PredLen=200
+Epoch 4 TrainLoss=0.093306 ValLoss=0.295628 Stage=2 PredLen=400
+Epoch 5 TrainLoss=0.083583 ValLoss=0.285819 Stage=2 PredLen=400
+Epoch 6 TrainLoss=0.077986 ValLoss=0.277770 Stage=2 PredLen=400
+Epoch 7 TrainLoss=0.049763 ValLoss=0.203775 Stage=3 PredLen=600
+Epoch 8 TrainLoss=0.047487 ValLoss=0.196913 Stage=3 PredLen=600
+Epoch 9 TrainLoss=0.033747 ValLoss=0.163869 Stage=4 PredLen=800
+Epoch 10 TrainLoss=0.032859 ValLoss=0.161116 Stage=4 PredLen=800
+Epoch 1 TrainLoss=0.356389 ValLoss=0.459480 Stage=1 PredLen=200
+Epoch 1 TrainLoss=0.322014 ValLoss=0.467608 Stage=1 PredLen=200
+Epoch 2 TrainLoss=0.181503 ValLoss=0.414699 Stage=1 PredLen=200
+Epoch 3 TrainLoss=0.157786 ValLoss=0.386691 Stage=1 PredLen=200
+Epoch 4 TrainLoss=0.142446 ValLoss=0.367403 Stage=1 PredLen=200
+Epoch 5 TrainLoss=0.131767 ValLoss=0.354529 Stage=1 PredLen=200
+Epoch 6 TrainLoss=0.124000 ValLoss=0.323076 Stage=1 PredLen=200
+Epoch 7 TrainLoss=0.114980 ValLoss=0.341107 Stage=1 PredLen=200
+Epoch 8 TrainLoss=0.110147 ValLoss=0.316756 Stage=1 PredLen=200
+Epoch 9 TrainLoss=0.107313 ValLoss=0.311794 Stage=1 PredLen=200
+Epoch 10 TrainLoss=0.104371 ValLoss=0.315743 Stage=1 PredLen=200
+Epoch 11 TrainLoss=0.100766 ValLoss=0.315934 Stage=1 PredLen=200
+Epoch 12 TrainLoss=0.098582 ValLoss=0.302956 Stage=1 PredLen=200
+Epoch 13 TrainLoss=0.096077 ValLoss=0.319892 Stage=1 PredLen=200
+Epoch 14 TrainLoss=0.091919 ValLoss=0.290420 Stage=1 PredLen=200
+Epoch 15 TrainLoss=0.091456 ValLoss=0.307614 Stage=1 PredLen=200
+Epoch 16 TrainLoss=0.089493 ValLoss=0.292401 Stage=1 PredLen=200
+Epoch 17 TrainLoss=0.087622 ValLoss=0.283534 Stage=1 PredLen=200
+Epoch 18 TrainLoss=0.086941 ValLoss=0.288201 Stage=1 PredLen=200
+Epoch 19 TrainLoss=0.084472 ValLoss=0.287386 Stage=1 PredLen=200
+Epoch 20 TrainLoss=0.083562 ValLoss=0.292670 Stage=1 PredLen=200
+Epoch 21 TrainLoss=0.082140 ValLoss=0.275894 Stage=1 PredLen=200
+Epoch 22 TrainLoss=0.080549 ValLoss=0.281618 Stage=1 PredLen=200
+Epoch 23 TrainLoss=0.079041 ValLoss=0.302372 Stage=1 PredLen=200
+Epoch 24 TrainLoss=0.077940 ValLoss=0.289585 Stage=1 PredLen=200
+Epoch 25 TrainLoss=0.077596 ValLoss=0.275711 Stage=1 PredLen=200
+Epoch 26 TrainLoss=0.075053 ValLoss=0.300672 Stage=1 PredLen=200
+Epoch 27 TrainLoss=0.075072 ValLoss=0.296271 Stage=1 PredLen=200
+Epoch 28 TrainLoss=0.074125 ValLoss=0.280112 Stage=1 PredLen=200
+Epoch 29 TrainLoss=0.072944 ValLoss=0.291792 Stage=1 PredLen=200
+Epoch 30 TrainLoss=0.071778 ValLoss=0.280197 Stage=1 PredLen=200
+Epoch 31 TrainLoss=0.070404 ValLoss=0.279231 Stage=1 PredLen=200
+Epoch 32 TrainLoss=0.069483 ValLoss=0.302853 Stage=1 PredLen=200
+Epoch 33 TrainLoss=0.068093 ValLoss=0.292489 Stage=1 PredLen=200
+Epoch 34 TrainLoss=0.066844 ValLoss=0.286954 Stage=1 PredLen=200
+Epoch 35 TrainLoss=0.066336 ValLoss=0.294478 Stage=1 PredLen=200
+Epoch 36 TrainLoss=0.065003 ValLoss=0.273050 Stage=1 PredLen=200
+Epoch 37 TrainLoss=0.065122 ValLoss=0.283781 Stage=1 PredLen=200
+Epoch 38 TrainLoss=0.063567 ValLoss=0.286446 Stage=1 PredLen=200
+Epoch 39 TrainLoss=0.062140 ValLoss=0.298850 Stage=1 PredLen=200
+Epoch 40 TrainLoss=0.060940 ValLoss=0.287239 Stage=1 PredLen=200
+Epoch 41 TrainLoss=0.060478 ValLoss=0.292371 Stage=1 PredLen=200
+Epoch 42 TrainLoss=0.059040 ValLoss=0.293615 Stage=1 PredLen=200
+Epoch 43 TrainLoss=0.057778 ValLoss=0.300047 Stage=1 PredLen=200
+Epoch 44 TrainLoss=0.057446 ValLoss=0.299839 Stage=1 PredLen=200
+Epoch 45 TrainLoss=0.057200 ValLoss=0.299474 Stage=1 PredLen=200
+Epoch 46 TrainLoss=0.055328 ValLoss=0.294757 Stage=1 PredLen=200
+Epoch 47 TrainLoss=0.053758 ValLoss=0.296980 Stage=1 PredLen=200
+Epoch 48 TrainLoss=0.053748 ValLoss=0.301235 Stage=1 PredLen=200
+Epoch 49 TrainLoss=0.052839 ValLoss=0.308863 Stage=1 PredLen=200
+Epoch 50 TrainLoss=0.051932 ValLoss=0.312921 Stage=1 PredLen=200
+Epoch 51 TrainLoss=0.037050 ValLoss=0.232578 Stage=2 PredLen=400
+Epoch 52 TrainLoss=0.031021 ValLoss=0.240074 Stage=2 PredLen=400
+Epoch 53 TrainLoss=0.030319 ValLoss=0.239454 Stage=2 PredLen=400
+Epoch 54 TrainLoss=0.029655 ValLoss=0.252924 Stage=2 PredLen=400
+Epoch 55 TrainLoss=0.029346 ValLoss=0.249551 Stage=2 PredLen=400
+Epoch 56 TrainLoss=0.029175 ValLoss=0.254329 Stage=2 PredLen=400
+Epoch 57 TrainLoss=0.029192 ValLoss=0.250213 Stage=2 PredLen=400
+Epoch 58 TrainLoss=0.029029 ValLoss=0.249614 Stage=2 PredLen=400
+Epoch 59 TrainLoss=0.028363 ValLoss=0.258058 Stage=2 PredLen=400
+Epoch 60 TrainLoss=0.028505 ValLoss=0.263276 Stage=2 PredLen=400
+Epoch 61 TrainLoss=0.028153 ValLoss=0.255900 Stage=2 PredLen=400
+Epoch 62 TrainLoss=0.027487 ValLoss=0.263435 Stage=2 PredLen=400
+Epoch 63 TrainLoss=0.027499 ValLoss=0.258901 Stage=2 PredLen=400
+Epoch 64 TrainLoss=0.027106 ValLoss=0.256002 Stage=2 PredLen=400
+Epoch 65 TrainLoss=0.026314 ValLoss=0.251115 Stage=2 PredLen=400
+Epoch 66 TrainLoss=0.025697 ValLoss=0.259647 Stage=2 PredLen=400
+Epoch 67 TrainLoss=0.025859 ValLoss=0.261770 Stage=2 PredLen=400
+Epoch 68 TrainLoss=0.025738 ValLoss=0.263733 Stage=2 PredLen=400
+Epoch 69 TrainLoss=0.025523 ValLoss=0.261838 Stage=2 PredLen=400
+Epoch 70 TrainLoss=0.024815 ValLoss=0.255766 Stage=2 PredLen=400
+Epoch 71 TrainLoss=0.024449 ValLoss=0.257341 Stage=2 PredLen=400
+Epoch 72 TrainLoss=0.024549 ValLoss=0.259945 Stage=2 PredLen=400
+Epoch 73 TrainLoss=0.024364 ValLoss=0.263494 Stage=2 PredLen=400
+Epoch 74 TrainLoss=0.024200 ValLoss=0.258328 Stage=2 PredLen=400
+Epoch 75 TrainLoss=0.023847 ValLoss=0.259185 Stage=2 PredLen=400
+Epoch 76 TrainLoss=0.023562 ValLoss=0.266272 Stage=2 PredLen=400
+Epoch 77 TrainLoss=0.023047 ValLoss=0.261901 Stage=2 PredLen=400
+Epoch 78 TrainLoss=0.023380 ValLoss=0.264385 Stage=2 PredLen=400
+Epoch 79 TrainLoss=0.023199 ValLoss=0.270526 Stage=2 PredLen=400
+Epoch 80 TrainLoss=0.022567 ValLoss=0.258037 Stage=2 PredLen=400
+Epoch 81 TrainLoss=0.022216 ValLoss=0.262445 Stage=2 PredLen=400
+Epoch 82 TrainLoss=0.022313 ValLoss=0.265090 Stage=2 PredLen=400
+Epoch 83 TrainLoss=0.022638 ValLoss=0.268042 Stage=2 PredLen=400
+Epoch 84 TrainLoss=0.021887 ValLoss=0.267066 Stage=2 PredLen=400
+Epoch 85 TrainLoss=0.022045 ValLoss=0.261427 Stage=2 PredLen=400
+Epoch 86 TrainLoss=0.021750 ValLoss=0.269089 Stage=2 PredLen=400
+Epoch 87 TrainLoss=0.021637 ValLoss=0.258556 Stage=2 PredLen=400
+Epoch 88 TrainLoss=0.021545 ValLoss=0.259667 Stage=2 PredLen=400
+Epoch 89 TrainLoss=0.021424 ValLoss=0.255021 Stage=2 PredLen=400
+Epoch 90 TrainLoss=0.020918 ValLoss=0.260458 Stage=2 PredLen=400
+Epoch 91 TrainLoss=0.020840 ValLoss=0.259480 Stage=2 PredLen=400
+Epoch 92 TrainLoss=0.021037 ValLoss=0.265553 Stage=2 PredLen=400
+Epoch 93 TrainLoss=0.020662 ValLoss=0.262143 Stage=2 PredLen=400
+Epoch 94 TrainLoss=0.020482 ValLoss=0.266726 Stage=2 PredLen=400
+Epoch 95 TrainLoss=0.020861 ValLoss=0.258490 Stage=2 PredLen=400
+Epoch 96 TrainLoss=0.020361 ValLoss=0.261342 Stage=2 PredLen=400
+Epoch 97 TrainLoss=0.020293 ValLoss=0.261453 Stage=2 PredLen=400
+Epoch 98 TrainLoss=0.020156 ValLoss=0.265924 Stage=2 PredLen=400
+Epoch 99 TrainLoss=0.020302 ValLoss=0.265712 Stage=2 PredLen=400
+Epoch 100 TrainLoss=0.020201 ValLoss=0.265899 Stage=2 PredLen=400
+Epoch 101 TrainLoss=0.012660 ValLoss=0.181381 Stage=3 PredLen=600
+Epoch 102 TrainLoss=0.012000 ValLoss=0.183190 Stage=3 PredLen=600
+Epoch 103 TrainLoss=0.012365 ValLoss=0.189233 Stage=3 PredLen=600
+Epoch 104 TrainLoss=0.012834 ValLoss=0.183669 Stage=3 PredLen=600
+Epoch 105 TrainLoss=0.013032 ValLoss=0.189232 Stage=3 PredLen=600
+Epoch 106 TrainLoss=0.013303 ValLoss=0.185582 Stage=3 PredLen=600
+Epoch 107 TrainLoss=0.013295 ValLoss=0.190912 Stage=3 PredLen=600
+Epoch 108 TrainLoss=0.013269 ValLoss=0.186715 Stage=3 PredLen=600
+Epoch 109 TrainLoss=0.013531 ValLoss=0.185492 Stage=3 PredLen=600
+Epoch 110 TrainLoss=0.013284 ValLoss=0.186486 Stage=3 PredLen=600
+Epoch 111 TrainLoss=0.013347 ValLoss=0.182392 Stage=3 PredLen=600
+Epoch 112 TrainLoss=0.013190 ValLoss=0.184215 Stage=3 PredLen=600
+Epoch 113 TrainLoss=0.013242 ValLoss=0.186300 Stage=3 PredLen=600
+Epoch 114 TrainLoss=0.013039 ValLoss=0.189250 Stage=3 PredLen=600
+Epoch 115 TrainLoss=0.013558 ValLoss=0.185307 Stage=3 PredLen=600
+Epoch 116 TrainLoss=0.012883 ValLoss=0.189572 Stage=3 PredLen=600
+Epoch 117 TrainLoss=0.012839 ValLoss=0.188250 Stage=3 PredLen=600
+Epoch 118 TrainLoss=0.012859 ValLoss=0.185443 Stage=3 PredLen=600
+Epoch 119 TrainLoss=0.012933 ValLoss=0.186048 Stage=3 PredLen=600
+Epoch 120 TrainLoss=0.012748 ValLoss=0.184198 Stage=3 PredLen=600
+Epoch 121 TrainLoss=0.012865 ValLoss=0.184995 Stage=3 PredLen=600
+Epoch 122 TrainLoss=0.012790 ValLoss=0.184325 Stage=3 PredLen=600
+Epoch 123 TrainLoss=0.012620 ValLoss=0.185238 Stage=3 PredLen=600
+Epoch 124 TrainLoss=0.012555 ValLoss=0.189294 Stage=3 PredLen=600
+Epoch 125 TrainLoss=0.012715 ValLoss=0.186279 Stage=3 PredLen=600
+Epoch 126 TrainLoss=0.012576 ValLoss=0.187684 Stage=3 PredLen=600
+Epoch 127 TrainLoss=0.012528 ValLoss=0.187172 Stage=3 PredLen=600
+Epoch 128 TrainLoss=0.012345 ValLoss=0.184353 Stage=3 PredLen=600
+Epoch 129 TrainLoss=0.012515 ValLoss=0.185667 Stage=3 PredLen=600
+Epoch 130 TrainLoss=0.012380 ValLoss=0.186020 Stage=3 PredLen=600
+Epoch 131 TrainLoss=0.012371 ValLoss=0.185737 Stage=3 PredLen=600
+Epoch 132 TrainLoss=0.012179 ValLoss=0.190934 Stage=3 PredLen=600
+Epoch 133 TrainLoss=0.012423 ValLoss=0.183745 Stage=3 PredLen=600
+Epoch 134 TrainLoss=0.012208 ValLoss=0.179284 Stage=3 PredLen=600
+Epoch 135 TrainLoss=0.012244 ValLoss=0.185172 Stage=3 PredLen=600
+Epoch 136 TrainLoss=0.012204 ValLoss=0.185975 Stage=3 PredLen=600
+Epoch 137 TrainLoss=0.012036 ValLoss=0.186143 Stage=3 PredLen=600
+Epoch 138 TrainLoss=0.012078 ValLoss=0.181671 Stage=3 PredLen=600
+Epoch 139 TrainLoss=0.012165 ValLoss=0.183528 Stage=3 PredLen=600
+Epoch 140 TrainLoss=0.012226 ValLoss=0.181195 Stage=3 PredLen=600
+Epoch 141 TrainLoss=0.011799 ValLoss=0.181713 Stage=3 PredLen=600
+Epoch 142 TrainLoss=0.011941 ValLoss=0.185061 Stage=3 PredLen=600
+Epoch 143 TrainLoss=0.011787 ValLoss=0.184831 Stage=3 PredLen=600
+Epoch 144 TrainLoss=0.011980 ValLoss=0.185312 Stage=3 PredLen=600
+Epoch 145 TrainLoss=0.012018 ValLoss=0.184518 Stage=3 PredLen=600
+Epoch 146 TrainLoss=0.011714 ValLoss=0.181554 Stage=3 PredLen=600
+Epoch 147 TrainLoss=0.011963 ValLoss=0.186079 Stage=3 PredLen=600
+Epoch 148 TrainLoss=0.011672 ValLoss=0.188068 Stage=3 PredLen=600
+Epoch 149 TrainLoss=0.011867 ValLoss=0.181539 Stage=3 PredLen=600
+Epoch 150 TrainLoss=0.011644 ValLoss=0.180528 Stage=3 PredLen=600
+Epoch 151 TrainLoss=0.008057 ValLoss=0.138354 Stage=4 PredLen=800
+Epoch 152 TrainLoss=0.007847 ValLoss=0.139649 Stage=4 PredLen=800
+Epoch 153 TrainLoss=0.008121 ValLoss=0.140495 Stage=4 PredLen=800
+Epoch 154 TrainLoss=0.008246 ValLoss=0.139905 Stage=4 PredLen=800
+Epoch 155 TrainLoss=0.008619 ValLoss=0.140222 Stage=4 PredLen=800
+Epoch 156 TrainLoss=0.008643 ValLoss=0.143760 Stage=4 PredLen=800
+Epoch 157 TrainLoss=0.008713 ValLoss=0.143309 Stage=4 PredLen=800
+Epoch 158 TrainLoss=0.008778 ValLoss=0.140383 Stage=4 PredLen=800
+Epoch 159 TrainLoss=0.008635 ValLoss=0.138410 Stage=4 PredLen=800
+Epoch 160 TrainLoss=0.008748 ValLoss=0.138638 Stage=4 PredLen=800
+Epoch 161 TrainLoss=0.008641 ValLoss=0.141184 Stage=4 PredLen=800
+Epoch 162 TrainLoss=0.008692 ValLoss=0.142139 Stage=4 PredLen=800
+Epoch 163 TrainLoss=0.008784 ValLoss=0.138204 Stage=4 PredLen=800
+Epoch 164 TrainLoss=0.008661 ValLoss=0.138313 Stage=4 PredLen=800
+Epoch 165 TrainLoss=0.008603 ValLoss=0.139841 Stage=4 PredLen=800
+Epoch 166 TrainLoss=0.008628 ValLoss=0.137428 Stage=4 PredLen=800
+Epoch 167 TrainLoss=0.008596 ValLoss=0.142086 Stage=4 PredLen=800
+Epoch 168 TrainLoss=0.008649 ValLoss=0.137792 Stage=4 PredLen=800
+Epoch 169 TrainLoss=0.008635 ValLoss=0.143021 Stage=4 PredLen=800
+Epoch 170 TrainLoss=0.008566 ValLoss=0.139920 Stage=4 PredLen=800
+Epoch 171 TrainLoss=0.008580 ValLoss=0.138921 Stage=4 PredLen=800
+Epoch 172 TrainLoss=0.008429 ValLoss=0.138099 Stage=4 PredLen=800
+Epoch 173 TrainLoss=0.008489 ValLoss=0.138393 Stage=4 PredLen=800
+Epoch 174 TrainLoss=0.008562 ValLoss=0.138573 Stage=4 PredLen=800
+Epoch 175 TrainLoss=0.008499 ValLoss=0.138625 Stage=4 PredLen=800
+Epoch 176 TrainLoss=0.008431 ValLoss=0.138038 Stage=4 PredLen=800
+Epoch 177 TrainLoss=0.008541 ValLoss=0.138880 Stage=4 PredLen=800
+Epoch 178 TrainLoss=0.008403 ValLoss=0.137943 Stage=4 PredLen=800
+Epoch 179 TrainLoss=0.008458 ValLoss=0.141038 Stage=4 PredLen=800
+Epoch 180 TrainLoss=0.008322 ValLoss=0.138034 Stage=4 PredLen=800
+Epoch 181 TrainLoss=0.008490 ValLoss=0.140535 Stage=4 PredLen=800
+Epoch 182 TrainLoss=0.008382 ValLoss=0.142231 Stage=4 PredLen=800
+Epoch 183 TrainLoss=0.008393 ValLoss=0.139975 Stage=4 PredLen=800
+Epoch 184 TrainLoss=0.008348 ValLoss=0.139639 Stage=4 PredLen=800
+Epoch 185 TrainLoss=0.008284 ValLoss=0.138029 Stage=4 PredLen=800
+Epoch 186 TrainLoss=0.008285 ValLoss=0.138910 Stage=4 PredLen=800
+Epoch 187 TrainLoss=0.008369 ValLoss=0.139234 Stage=4 PredLen=800
+Epoch 188 TrainLoss=0.008252 ValLoss=0.136864 Stage=4 PredLen=800
+Epoch 189 TrainLoss=0.008256 ValLoss=0.139114 Stage=4 PredLen=800
+Epoch 190 TrainLoss=0.008281 ValLoss=0.136802 Stage=4 PredLen=800
+Epoch 191 TrainLoss=0.008139 ValLoss=0.137311 Stage=4 PredLen=800
+Epoch 192 TrainLoss=0.008192 ValLoss=0.143782 Stage=4 PredLen=800
+Epoch 193 TrainLoss=0.008298 ValLoss=0.139407 Stage=4 PredLen=800
+Epoch 194 TrainLoss=0.008247 ValLoss=0.138488 Stage=4 PredLen=800
+Epoch 195 TrainLoss=0.008148 ValLoss=0.134506 Stage=4 PredLen=800
+Epoch 196 TrainLoss=0.008205 ValLoss=0.139652 Stage=4 PredLen=800
+Epoch 197 TrainLoss=0.008241 ValLoss=0.139345 Stage=4 PredLen=800
+Epoch 198 TrainLoss=0.008166 ValLoss=0.142361 Stage=4 PredLen=800
+Epoch 199 TrainLoss=0.008204 ValLoss=0.138754 Stage=4 PredLen=800
+Epoch 200 TrainLoss=0.008088 ValLoss=0.138534 Stage=4 PredLen=800

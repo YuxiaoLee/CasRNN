@@ -1,0 +1,31 @@
+{
+  "model_name": "google/timesfm-2.0-500m-pytorch",
+  "use_lora": true,
+  "channel": 0,
+  "use_mean": false,
+  "img_norm": "minmax",
+  "head_dropout": 0.3,
+  "img_dropout": 0.0,
+  "stage_epochs": [
+    50,
+    50,
+    50,
+    50
+  ],
+  "stage_lrs": [
+    0.0005,
+    0.0005,
+    0.0005,
+    0.0005
+  ],
+  "tf_ratio": 0.7,
+  "max_context_len": 512,
+  "freq_id": 0,
+  "pool_mode": "last",
+  "use_bf16": false,
+  "use_fp16": false,
+  "lora_r": 16,
+  "lora_alpha": 32,
+  "lora_dropout": 0.1,
+  "lora_target": null
+}

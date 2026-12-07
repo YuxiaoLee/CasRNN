@@ -1,0 +1,71 @@
+# geom  ridge_prior=True  use_geom=True  epochs=50 bs=128 lr=0.0005 wd=1e-05 d_model=256 layers=4 patch=24 seed=42
+train=45000 val=5000 test=10000  dt=0.10002 fs  predict-zero MSE: val=0.3413 test=0.3389
+  ridge lambda=1e-08   val MSE=0.0383
+  ridge lambda=1e-07   val MSE=0.0421
+  ridge lambda=1e-06   val MSE=0.0459
+  ridge lambda=1e-05   val MSE=0.0500
+  ridge lambda=0.0001  val MSE=0.0544
+  ridge lambda=0.001   val MSE=0.0598
+  ridge lambda=0.01    val MSE=0.0665
+  ridge lambda=0.1     val MSE=0.0743
+  ridge lambda=1       val MSE=0.0817
+ridge prior: lambda=1e-08
+  [val] ridge        MSE=0.0383  R2=0.888  in-band=0.117  blocks=0.021/0.801/0.963/0.916
+  [test] ridge        MSE=0.0384  R2=0.887  in-band=0.118  blocks=0.021/0.799/0.961/0.898
+model params: 34.02 M   device=cuda
+Epoch   1  resid_train=0.0735  [val] ridge+net    MSE=0.0419  R2=0.877  in-band=0.126  blocks=0.022/0.873/1.058/1.156  (17s)
+Epoch   2  resid_train=0.0398  [val] ridge+net    MSE=0.0400  R2=0.883  in-band=0.121  blocks=0.022/0.831/1.023/1.032  (16s)
+Epoch   3  resid_train=0.0392  [val] ridge+net    MSE=0.0393  R2=0.885  in-band=0.119  blocks=0.021/0.818/0.996/0.976  (16s)
+Epoch   4  resid_train=0.0388  [val] ridge+net    MSE=0.0389  R2=0.886  in-band=0.118  blocks=0.021/0.810/0.982/0.960  (17s)
+Epoch   5  resid_train=0.0385  [val] ridge+net    MSE=0.0387  R2=0.887  in-band=0.118  blocks=0.021/0.805/0.987/0.971  (16s)
+Epoch   6  resid_train=0.0384  [val] ridge+net    MSE=0.0389  R2=0.886  in-band=0.118  blocks=0.021/0.811/0.976/0.963  (16s)
+Epoch   7  resid_train=0.0383  [val] ridge+net    MSE=0.0386  R2=0.887  in-band=0.117  blocks=0.021/0.804/0.973/0.943  (16s)
+Epoch   8  resid_train=0.0382  [val] ridge+net    MSE=0.0384  R2=0.887  in-band=0.117  blocks=0.021/0.801/0.970/0.926  (15s)
+Epoch   9  resid_train=0.0381  [val] ridge+net    MSE=0.0385  R2=0.887  in-band=0.117  blocks=0.021/0.803/0.969/0.937  (16s)
+Epoch  10  resid_train=0.0381  [val] ridge+net    MSE=0.0384  R2=0.887  in-band=0.117  blocks=0.021/0.802/0.967/0.925  (17s)
+Epoch  11  resid_train=0.0381  [val] ridge+net    MSE=0.0384  R2=0.888  in-band=0.117  blocks=0.021/0.801/0.966/0.923  (15s)
+Epoch  12  resid_train=0.0381  [val] ridge+net    MSE=0.0384  R2=0.888  in-band=0.117  blocks=0.021/0.801/0.966/0.921  (20s)
+Epoch  13  resid_train=0.0380  [val] ridge+net    MSE=0.0384  R2=0.887  in-band=0.117  blocks=0.021/0.802/0.965/0.924  (16s)
+Epoch  14  resid_train=0.0379  [val] ridge+net    MSE=0.0383  R2=0.888  in-band=0.117  blocks=0.021/0.798/0.966/0.921  (13s)
+Epoch  15  resid_train=0.0379  [val] ridge+net    MSE=0.0382  R2=0.888  in-band=0.116  blocks=0.021/0.797/0.963/0.920  (16s)
+Epoch  16  resid_train=0.0378  [val] ridge+net    MSE=0.0379  R2=0.889  in-band=0.115  blocks=0.020/0.790/0.959/0.924  (17s)
+Epoch  17  resid_train=0.0375  [val] ridge+net    MSE=0.0380  R2=0.889  in-band=0.116  blocks=0.020/0.791/0.959/0.921  (16s)
+Epoch  18  resid_train=0.0374  [val] ridge+net    MSE=0.0377  R2=0.889  in-band=0.115  blocks=0.020/0.787/0.957/0.915  (16s)
+Epoch  19  resid_train=0.0375  [val] ridge+net    MSE=0.0378  R2=0.889  in-band=0.115  blocks=0.020/0.787/0.961/0.919  (16s)
+Epoch  20  resid_train=0.0373  [val] ridge+net    MSE=0.0376  R2=0.890  in-band=0.114  blocks=0.020/0.784/0.961/0.918  (16s)
+Epoch  21  resid_train=0.0372  [val] ridge+net    MSE=0.0375  R2=0.890  in-band=0.114  blocks=0.020/0.781/0.957/0.920  (16s)
+Epoch  22  resid_train=0.0370  [val] ridge+net    MSE=0.0374  R2=0.890  in-band=0.114  blocks=0.020/0.779/0.955/0.918  (16s)
+Epoch  23  resid_train=0.0369  [val] ridge+net    MSE=0.0374  R2=0.890  in-band=0.114  blocks=0.020/0.779/0.955/0.915  (25s)
+Epoch  24  resid_train=0.0368  [val] ridge+net    MSE=0.0373  R2=0.891  in-band=0.113  blocks=0.020/0.776/0.955/0.914  (17s)
+Epoch  25  resid_train=0.0367  [val] ridge+net    MSE=0.0373  R2=0.891  in-band=0.114  blocks=0.020/0.776/0.959/0.918  (18s)
+Epoch  26  resid_train=0.0366  [val] ridge+net    MSE=0.0371  R2=0.891  in-band=0.113  blocks=0.020/0.772/0.956/0.917  (21s)
+Epoch  27  resid_train=0.0364  [val] ridge+net    MSE=0.0371  R2=0.891  in-band=0.113  blocks=0.020/0.772/0.957/0.918  (19s)
+Epoch  28  resid_train=0.0363  [val] ridge+net    MSE=0.0372  R2=0.891  in-band=0.113  blocks=0.020/0.773/0.956/0.917  (17s)
+Epoch  29  resid_train=0.0361  [val] ridge+net    MSE=0.0372  R2=0.891  in-band=0.113  blocks=0.020/0.773/0.959/0.917  (17s)
+Epoch  30  resid_train=0.0361  [val] ridge+net    MSE=0.0370  R2=0.892  in-band=0.113  blocks=0.020/0.769/0.956/0.916  (16s)
+Epoch  31  resid_train=0.0358  [val] ridge+net    MSE=0.0370  R2=0.892  in-band=0.113  blocks=0.020/0.769/0.958/0.919  (15s)
+Epoch  32  resid_train=0.0356  [val] ridge+net    MSE=0.0369  R2=0.892  in-band=0.112  blocks=0.020/0.767/0.958/0.920  (15s)
+Epoch  33  resid_train=0.0353  [val] ridge+net    MSE=0.0371  R2=0.891  in-band=0.113  blocks=0.020/0.770/0.961/0.923  (16s)
+Epoch  34  resid_train=0.0351  [val] ridge+net    MSE=0.0371  R2=0.891  in-band=0.113  blocks=0.020/0.770/0.962/0.925  (15s)
+Epoch  35  resid_train=0.0348  [val] ridge+net    MSE=0.0371  R2=0.891  in-band=0.113  blocks=0.020/0.770/0.963/0.923  (17s)
+Epoch  36  resid_train=0.0344  [val] ridge+net    MSE=0.0373  R2=0.891  in-band=0.114  blocks=0.020/0.775/0.966/0.930  (16s)
+Epoch  37  resid_train=0.0341  [val] ridge+net    MSE=0.0374  R2=0.891  in-band=0.114  blocks=0.020/0.776/0.968/0.930  (16s)
+Epoch  38  resid_train=0.0338  [val] ridge+net    MSE=0.0375  R2=0.890  in-band=0.114  blocks=0.020/0.780/0.971/0.936  (16s)
+Epoch  39  resid_train=0.0334  [val] ridge+net    MSE=0.0376  R2=0.890  in-band=0.114  blocks=0.020/0.781/0.971/0.935  (16s)
+Epoch  40  resid_train=0.0331  [val] ridge+net    MSE=0.0378  R2=0.889  in-band=0.115  blocks=0.020/0.787/0.977/0.940  (17s)
+Epoch  41  resid_train=0.0327  [val] ridge+net    MSE=0.0380  R2=0.889  in-band=0.116  blocks=0.020/0.790/0.979/0.943  (15s)
+Epoch  42  resid_train=0.0324  [val] ridge+net    MSE=0.0382  R2=0.888  in-band=0.116  blocks=0.020/0.794/0.980/0.943  (17s)
+Epoch  43  resid_train=0.0321  [val] ridge+net    MSE=0.0383  R2=0.888  in-band=0.117  blocks=0.021/0.797/0.983/0.947  (16s)
+Epoch  44  resid_train=0.0319  [val] ridge+net    MSE=0.0384  R2=0.888  in-band=0.117  blocks=0.021/0.799/0.984/0.948  (15s)
+Epoch  45  resid_train=0.0317  [val] ridge+net    MSE=0.0385  R2=0.887  in-band=0.117  blocks=0.021/0.802/0.985/0.949  (17s)
+Epoch  46  resid_train=0.0316  [val] ridge+net    MSE=0.0386  R2=0.887  in-band=0.117  blocks=0.021/0.803/0.987/0.949  (15s)
+Epoch  47  resid_train=0.0314  [val] ridge+net    MSE=0.0386  R2=0.887  in-band=0.118  blocks=0.021/0.805/0.989/0.950  (15s)
+Epoch  48  resid_train=0.0313  [val] ridge+net    MSE=0.0387  R2=0.887  in-band=0.118  blocks=0.021/0.807/0.990/0.951  (16s)
+Epoch  49  resid_train=0.0313  [val] ridge+net    MSE=0.0387  R2=0.887  in-band=0.118  blocks=0.021/0.807/0.990/0.952  (16s)
+Epoch  50  resid_train=0.0312  [val] ridge+net    MSE=0.0388  R2=0.886  in-band=0.118  blocks=0.021/0.808/0.990/0.952  (16s)
+
+=== TEST (best-val checkpoint) ===
+  ridge        MSE=0.0384  R2=0.887  in-band=0.118  blocks=0.021/0.799/0.961/0.898
+  ridge+net    MSE=0.0369  R2=0.891  in-band=0.113  blocks=0.020/0.766/0.956/0.902
+  bands: 0-250=0.001  250-425=0.116  425-500=0.002  500-1000=0.001  1000-2500=0.003  2500-inf=0.011
+  (reference: predict-zero MSE 0.3389; logged PatchTST test MSE 0.0772)

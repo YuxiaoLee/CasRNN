@@ -1,0 +1,54 @@
+# ---------------------------------------------------------------- data (too large; see README "Data")
+dataset/*
+!dataset/input_fs.txt
+!dataset/substrate_time.txt
+!dataset/test.m
+*.mat
+*.zip
+*.npz
+*.xlsx
+*.fsp
+
+# ---------------------------------------------------------------- model weights / checkpoints
+*.ckpt
+*.pt
+*.pth
+*.pkl
+*.bin
+*.safetensors
+models/
+models_pinn/
+freeform_train/models_pinn/
+
+# Foundation-model run folders: keep only the small logs / run metadata
+freeform_train/Timer/models_*/*
+!freeform_train/Timer/models_*/loss_log.txt
+!freeform_train/Timer/models_*/meta.json
+
+# Third-party clone (google-research/timesfm); install it separately
+freeform_train/Timer/timesfm/
+
+# ---------------------------------------------------------------- local backups / binaries
+freeform_train/.orig_*/
+tv_fdtd/lumerical_plugin/libtvdrude.so
+tv_fdtd/lumerical_plugin/test_harness
+*.so
+model/Untitled
+
+# ---------------------------------------------------------------- environments / editors / caches
+CST/venv/
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.idea/
+CST/.idea/
+.vscode/
+.claude/
+.DS_Store
+
+# Lumerical engine logs embed the license server and license-session tokens
+tv_fdtd/runs/*_p0.log
+*_p[0-9].log
