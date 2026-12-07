@@ -41,14 +41,27 @@ in the repo (see below).
 
 ## Data
 
-The datasets are **not** in the repo (2.9 GB). Put them under `dataset/`:
+The datasets are **not** in the repo. They are shared as one archive,
+`CasRNN_data_v1.zip` (470 MB); ask Yuxiao for the link. To set up:
+
+```bash
+unzip CasRNN_data_v1.zip -d /path/to/CasRNN      # unzip at the repo root
+cd /path/to/CasRNN
+sha256sum -c dataset/SHA256SUMS.txt              # optional integrity check
+python dataset_process/make_freeform_dataset.py  # builds dataset/freeform_data.mat (2.4 GB, ~1 min, ~6 GB RAM)
+```
+
+`freeform_data.mat` is not in the archive because it is derived. The last command rebuilds
+it from the raw spectra, images and pulse. The rebuilt file is bit-identical to the one
+behind every freeform result here: all arrays matched exactly when checked on 2026-12-07.
 
 | File | Variables | Shape | Used by |
 |---|---|---|---|
-| `freeform_data.mat` | `train`, `test`, `img_train`, `img_test`, `t`, `channel_names` | 50000/10000 × 3 × 2000, images 64×64, dt = 0.1 fs | `freeform_train/*` |
+| `freeform_data.mat` (generated) | `train`, `test`, `img_train`, `img_test`, `t`, `channel_names` | 50000/10000 × 3 × 2000, images 64×64, dt = 0.1 fs | `freeform_train/*` |
 | `dataset.mat` ("New_Dielectric") | `train_data`, `test_data` | 12000 / 2999 × 2500 | `meta_train/{RNN,BA_RNN,PatchTST,BA_PatchTST}` |
 | `Ex_data_average_final_set.mat` ("Dielectric") | `Ex_train_a`, `Ex_test_a` | 4000 / 1000 × 2500 | `meta_train/{SegRNN,BA_SegRNN}`, `fully_trained_model` |
-| `raw_data/raw_data/raw_data.mat` | freeform spectra (61 pts, 600–1200 nm) | — | S-parameter recovery in `test.py` scripts |
+| `raw_data/raw_data/raw_data.mat` | `data`: freeform \|S\| and phase, xx/xy/yy, 61 pts 600–1200 nm | 60000 × 366 | `make_freeform_dataset.py`, S-parameter recovery in `test.py` scripts |
+| `raw_data/raw_data/raw_img.mat` | `img`: freeform structure images | 64 × 64 × 60000 | `make_freeform_dataset.py` |
 | `graphene_train/data_process/dataset_app3_new_5_diff.mat` | `train_m5`, `test_m5` | 800 / 200 × 600 | `graphene_train/*` |
 
 `dataset/input_fs.txt` (the CST excitation pulse) and `dataset/substrate_time.txt` are
