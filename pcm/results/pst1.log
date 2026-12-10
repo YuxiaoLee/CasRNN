@@ -1,0 +1,5 @@
+tf        emu n= 16000  T_heater 3.359  T_pcm_max 3.92  X_mean 0.009656  R 0.007988  Xf_mean 0.006455  R_final 0.006097  Xf_map 0.01094  Xf_mean_changed 0.008448  R_changed 0.01013  (190 s)
+pstx      emu n= 16000  T_heater 2.695  T_pcm_max 3.446  X_mean 0.01331  R 0.011  Xf_mean 0.007244  R_final 0.006463  Xf_map 0.01117  Xf_mean_changed 0.009543  R_changed 0.014  (407 s)
+tf        fc n= 16000  T_heater 3.595  T_pcm_max 4.431  X_mean 0.01353  R 0.007631  Xf_mean 0.00924  R_final 0.005917  Xf_map 0.01411  Xf_mean_changed 0.009322  R_changed 0.009656  (473 s)
+pstx      fc n= 16000  T_heater 3.284  T_pcm_max 3.193  X_mean 0.02381  R 0.01139  Xf_mean 0.009314  R_final 0.005443  Xf_map 0.01374  Xf_mean_changed 0.01027  R_changed 0.01492  (521 s)
+pst       fc n= 16000  T_heater 48.81  T_pcm_max 163.9  X_mean 0.3579  R 0.05075  Xf_mean 0.3492  R_final 0.1992  Xf_map 0.3996  Xf_mean_changed 0.3165  R_changed 0.06252  (595 s)

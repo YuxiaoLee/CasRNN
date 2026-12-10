@@ -1,0 +1,6 @@
+tf        emu n= 22412  T_heater 5.992  T_pcm_max 7.25  X_mean 0.02089  R 0.01315  Xf_mean 0.02596  R_final 0.01104  Xf_map 0.0181  Xf_mean_changed 0.01732  R_changed 0.01299  (282 s)
+tf        emu n= 27334  T_heater 4.26  T_pcm_max 4.834  X_mean 0.01073  R 0.008463  Xf_mean 0.006781  R_final 0.005813  Xf_map 0.01109  Xf_mean_changed 0.008814  R_changed 0.01072  (284 s)
+gru       emu n= 22412  T_heater 5.865  T_pcm_max 7.416  X_mean 0.01208  R 0.009887  Xf_mean 0.009488  R_final 0.007879  Xf_map 0.01373  Xf_mean_changed 0.01297  R_changed 0.01215  (2431 s)
+gru       emu n= 27334  T_heater 1.965  T_pcm_max 2.319  X_mean 0.004951  R 0.004061  Xf_mean 0.003673  R_final 0.003554  Xf_map 0.008088  Xf_mean_changed 0.004647  R_changed 0.004864  (2498 s)
+tf        emu n= 25757  T_heater 3.963  T_pcm_max 4.799  X_mean 0.03059  R 0.03341  Xf_mean 0.0302  R_final 0.02675  Xf_map 0.03572  Xf_mean_changed 0.02848  R_changed 0.02502  (156 s)
+gru       emu n= 25757  T_heater 4.576  T_pcm_max 5.726  X_mean 0.03721  R 0.02792  Xf_mean 0.01682  R_final 0.02033  Xf_map 0.02153  Xf_mean_changed 0.01566  R_changed 0.02204  (2178 s)

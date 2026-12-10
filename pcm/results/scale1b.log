@@ -1,0 +1,2 @@
+pstx      emu n= 32000  T_heater 2.183  T_pcm_max 2.735  X_mean 0.0108  R 0.008402  Xf_mean 0.00522  R_final 0.00473  Xf_map 0.009085  Xf_mean_changed 0.006905  R_changed 0.01079  (585 s)
+pstca     emu n= 32000  T_heater 2.37  T_pcm_max 2.85  X_mean 0.009913  R 0.007979  Xf_mean 0.005438  R_final 0.004884  Xf_map 0.009234  Xf_mean_changed 0.007142  R_changed 0.0102  (989 s)

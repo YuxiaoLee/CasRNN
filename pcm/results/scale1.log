@@ -1,0 +1,99 @@
+tf        emu n= 16000  T_heater 2.988  T_pcm_max 3.503  X_mean 0.00883  R 0.007311  Xf_mean 0.007069  R_final 0.006235  Xf_map 0.01101  Xf_mean_changed 0.00923  R_changed 0.009231  (407 s)
+tf        emu n= 32000  T_heater 2.936  T_pcm_max 3.471  X_mean 0.008165  R 0.006743  Xf_mean 0.005248  R_final 0.004687  Xf_map 0.009535  Xf_mean_changed 0.006766  R_changed 0.008427  (412 s)
+Traceback (most recent call last):
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 622, in <module>
+    main()
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 604, in main
+    res, extra = train(args)
+                 ^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 543, in train
+    loss = loss_fn(b, forward(b))
+                      ^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 518, in forward
+    y, Xf, fin = model(model_inputs(D, idx, args.task), static_inputs(D, idx, args.task), x0_inputs(D, idx, args.task))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 324, in forward
+    h = self._mix(h, B)
+        ^^^^^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 318, in _mix
+    return self.enc(h)                             # attention along time, each channel alone
+           ^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/transformer.py", line 540, in forward
+    output = mod(
+             ^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/transformer.py", line 950, in forward
+    x = x + self._ff_block(self.norm2(x))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/transformer.py", line 981, in _ff_block
+    x = self.linear2(self.dropout(self.activation(self.linear1(x))))
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/functional.py", line 1721, in relu
+    result = torch.relu(input)
+             ^^^^^^^^^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 24.00 MiB. GPU 0 has a total capacity of 23.51 GiB of which 9.06 MiB is free. Process 2138466 has 3.53 GiB memory in use. Process 2138465 has 3.08 GiB memory in use. Process 2138502 has 4.84 GiB memory in use. Process 2138505 has 4.84 GiB memory in use. Process 2143606 has 4.84 GiB memory in use. Including non-PyTorch memory, this process has 2.27 GiB memory in use. Of the allocated memory 1.78 GiB is allocated by PyTorch, and 41.75 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Traceback (most recent call last):
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 622, in <module>
+    main()
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 604, in main
+    res, extra = train(args)
+                 ^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 543, in train
+    loss = loss_fn(b, forward(b))
+                      ^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 518, in forward
+    y, Xf, fin = model(model_inputs(D, idx, args.task), static_inputs(D, idx, args.task), x0_inputs(D, idx, args.task))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 324, in forward
+    h = self._mix(h, B)
+        ^^^^^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_pcm.py", line 345, in _mix
+    h = tl(h.view(B, L, C, d).transpose(1, 2).reshape(B * C, L, d))       # along time
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/transformer.py", line 950, in forward
+    x = x + self._ff_block(self.norm2(x))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/transformer.py", line 981, in _ff_block
+    x = self.linear2(self.dropout(self.activation(self.linear1(x))))
+                                                  ^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/miniconda3/envs/pytorch/lib/python3.11/site-packages/torch/nn/modules/linear.py", line 134, in forward
+    return F.linear(input, self.weight, self.bias)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 24.00 MiB. GPU 0 has a total capacity of 23.51 GiB of which 9.06 MiB is free. Process 2138466 has 3.53 GiB memory in use. Process 2138465 has 3.08 GiB memory in use. Process 2138502 has 4.84 GiB memory in use. Process 2138505 has 4.84 GiB memory in use. Process 2143606 has 4.84 GiB memory in use. Including non-PyTorch memory, this process has 2.27 GiB memory in use. Of the allocated memory 1.78 GiB is allocated by PyTorch, and 38.73 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+pstx      emu n= 16000  T_heater 2.243  T_pcm_max 2.842  X_mean 0.01171  R 0.009337  Xf_mean 0.007092  R_final 0.006085  Xf_map 0.01082  Xf_mean_changed 0.009586  R_changed 0.0122  (1335 s)
+pstca     emu n= 16000  T_heater 2.431  T_pcm_max 2.875  X_mean 0.01111  R 0.00914  Xf_mean 0.007272  R_final 0.006429  Xf_map 0.0109  Xf_mean_changed 0.009935  R_changed 0.01191  (2917 s)
