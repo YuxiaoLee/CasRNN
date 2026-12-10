@@ -11,6 +11,18 @@ of once per trace, and structure images are written by default (--no-img to skip
 From the repo root, after unpacking the data archive:
     python dataset_process/make_freeform_dataset.py
 Output: dataset/freeform_data.mat (2.4 GB; 50000/10000 x 3 x 2000 float32 + 64x64 images).
+
+De-embedded version (--deembed_fs TAU). The spectra carry a fixed ~27 fs reference-plane
+delay (REPORT.md, section 6.5), so the response reaches the port well after the pulse.
+--deembed_fs TAU multiplies S(f) by exp(+i 2 pi f TAU) on the FFT grid before the inverse
+FFT. Because each trace is band-limited and one full FFT period long, this is an exact
+circular advance of the same trace: de-embedded sample n equals the original signal at
+time n*dt + TAU. Everything else (split, seed, band limit, taper, images) is unchanged, and
+the result goes to a separate file, so dataset/freeform_data.mat stays the reference:
+    python dataset_process/make_freeform_dataset.py --deembed_fs 27
+Output: dataset/freeform_data_deembed27fs.mat, with deembed_fs stored in the file.
+De-embedding the data does not shorten a real simulation: the port still records TAU of
+dead time, so report it separately from any time saving (or move the port in the solver).
 """
 import os
 import argparse
@@ -182,7 +194,8 @@ def make_S_on_fft_grid(f_shift_thz, f_meas_thz, S_meas, taper_ratio=0.2):
     return S_shift
 
 
-def apply_sparam_ifft(input_file, f_meas_thz, S_meas, num_points, time_unit, max_time, taper_ratio):
+def apply_sparam_ifft(input_file, f_meas_thz, S_meas, num_points, time_unit, max_time, taper_ratio,
+                      deembed_fs=0.0):
     t_in, x_in = read_time_data(input_file, max_time=max_time)
     if t_in.size < 4:
         raise RuntimeError("Input file too short.")
@@ -200,6 +213,12 @@ def apply_sparam_ifft(input_file, f_meas_thz, S_meas, num_points, time_unit, max
     f_shift = fftshift(f_thz)
 
     S_shift = make_S_on_fft_grid(f_shift, f_meas_thz, S_meas, taper_ratio=taper_ratio)
+
+    if deembed_fs:
+        # Remove a pure propagation delay: y(t) -> y(t + tau), i.e. S(f) * exp(+i 2 pi f tau).
+        # f_shift is in THz and tau in fs, so f * tau carries a factor 1e12 * 1e-15 = 1e-3.
+        # The factor is Hermitian on the symmetric FFT grid, so the trace stays real.
+        S_shift = S_shift * np.exp(2j * np.pi * f_shift * float(deembed_fs) * 1e-3)
 
     y = np.real(ifft(ifftshift(S_shift * X_shift)))
     return t, y
@@ -252,7 +271,8 @@ def generate_dataset(out_path, mat_path, input_file,
                      num_points=2500, time_unit="fs", max_time=None,
                      channels=(0, 1, 2), taper_ratio=0.2, seed=1234,
                      dtype=np.float32,
-                     with_img=False, img_mat_path="./raw_img.mat", img_var="img", img_dtype=np.float32):
+                     with_img=False, img_mat_path="./raw_img.mat", img_var="img", img_dtype=np.float32,
+                     deembed_fs=0.0):
 
     mat = loadmat(mat_path)
     if "data" not in mat:
@@ -310,6 +330,7 @@ def generate_dataset(out_path, mat_path, input_file,
                 time_unit=time_unit,
                 max_time=max_time,
                 taper_ratio=taper_ratio,
+                deembed_fs=deembed_fs,
             )
 
             # safety: align to t_out
@@ -335,6 +356,9 @@ def generate_dataset(out_path, mat_path, input_file,
         "test": test_y.astype(np.float32),
         "time_unit": time_unit_mat,
     }
+    if deembed_fs:
+        # Only de-embedded files carry this, so the reference file's contents are unchanged.
+        payload["deembed_fs"] = np.array([[float(deembed_fs)]])
 
     if with_img:
         payload["img_var"] = np.array(str(img_var), dtype="U32")
@@ -347,13 +371,20 @@ def generate_dataset(out_path, mat_path, input_file,
 
     print(f"Saved: {out_path}")
     print(f"  train_y: {train_y.shape}  test_y: {test_y.shape}  t: {t_out.shape}")
+    if deembed_fs:
+        print(f"  de-embedded by {float(deembed_fs):g} fs: sample n is the original signal at n*dt + {float(deembed_fs):g} fs")
     if with_img:
         print(f"  img_train: {img_train.shape}  img_test: {img_test.shape}  (src H,W,N={img_shape_src})")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser("Dataset generator: y(t)=IFFT(S(f)*FFT(x(t))) [CLEAN + optional images]")
-    p.add_argument("--out", type=str, default="./dataset/freeform_data.mat")
+    p.add_argument("--out", type=str, default=None,
+                   help="Output file (default ./dataset/freeform_data.mat, or "
+                        "./dataset/freeform_data_deembed<TAU>fs.mat with --deembed_fs)")
+    p.add_argument("--deembed_fs", "--deembed-fs", dest="deembed_fs", type=float, default=0.0,
+                   help="Remove this reference-plane delay in fs (exact circular advance) and write a "
+                        "separate de-embedded file; 0 (default) builds the reference dataset")
     p.add_argument("--mat-path", type=str, default="./dataset/raw_data/raw_data/raw_data.mat")
     p.add_argument("--input-file", type=str, default="./dataset/input_fs.txt")
 
@@ -375,6 +406,13 @@ if __name__ == "__main__":
 
     args = p.parse_args()
     channels = tuple(int(s) for s in args.channels.split(",") if s.strip() != "")
+
+    # The reference file must stay the reference: a de-embedded dataset always gets its own name.
+    ref_out = "./dataset/freeform_data.mat"
+    if args.out is None:
+        args.out = ref_out if not args.deembed_fs else f"./dataset/freeform_data_deembed{args.deembed_fs:g}fs.mat"
+    elif args.deembed_fs and os.path.abspath(args.out) == os.path.abspath(ref_out):
+        p.error(f"--deembed_fs would overwrite the reference {ref_out}; choose another --out")
 
     # parse dtype string for images
     img_dtype = None
@@ -400,4 +438,5 @@ if __name__ == "__main__":
         img_mat_path=args.img_path,
         img_var=args.img_var,
         img_dtype=img_dtype,
+        deembed_fs=args.deembed_fs,
     )
