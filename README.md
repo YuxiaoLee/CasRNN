@@ -67,6 +67,14 @@ behind every freeform result here: all arrays matched exactly when checked on 20
 `dataset/input_fs.txt` (the CST excitation pulse) and `dataset/substrate_time.txt` are
 small and are included.
 
+**De-embedded version.** `python dataset_process/make_freeform_dataset.py --deembed_fs 27`
+writes `dataset/freeform_data_deembed27fs.mat`: the same traces, split and images, advanced by
+the ~27 fs reference-plane delay (an exact circular shift, so sample n is the original signal at
+n·dt + 27 fs). `freeform_data.mat` stays the reference, and every number in REPORT.md uses it.
+A de-embedded 40 fs window is original samples [270:670], so de-embedding and a longer window
+are the same lever, and a real simulation with the port where it is still runs the extra 27 fs.
+`utils/window_sweep.py` sweeps the window in these coordinates against plain truncation.
+
 The freeform traces are not raw time-domain simulations. They are
 `Re IFFT[S(f) · X(f)]`, where S(f) is the simulated 600–1200 nm spectrum and X(f) is the
 CST pulse. `EMDataset` multiplies freeform data by 10 and dielectric data by 1000. Every
@@ -126,6 +134,7 @@ Analysis used in the report (run from the repo root):
 ```bash
 python utils/prefix_sweep_ols.py                              # Fig. 1 of the report, ~1 min
 CUDA_VISIBLE_DEVICES="" python utils/check_batch_attention.py # BA check, seconds
+python utils/window_sweep.py                                  # de-embedded window sweep vs truncation, a few min
 ```
 
 ## Not in the repo
