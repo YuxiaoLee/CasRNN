@@ -26,9 +26,9 @@ backbones, on four datasets.
 
 | Path | What it is |
 |---|---|
-| `model/` | All architectures: `RNN`, `SegRNN`, `PatchTST` (RevIN + patching), their `BA_*` variants, `PatchTST_CA` (time + channel attention), `BA_Patch_dual` (time + spectrum branches), `Dual_patchtst` (time series + 64×64 geometry image via FiLM), `PINN_damped_osc`, early attention / seq2seq experiments |
+| `model/` | All architectures: `RNN`, `SegRNN`, `PatchTST` (RevIN + patching), their `BA_*` variants, `PatchTST_CA` (time + channel attention), `BA_Patch_dual` (time + spectrum branches), `Dual_patchtst` (time series + 64×64 geometry image via FiLM), `PINN_damped_osc`, `FD_PINN` (frequency-domain PINN), early attention / seq2seq experiments |
 | `dataset_process/` | `EMDataset` loader for every `.mat` dataset; on-the-fly OptoLLM (1M) trace generator and its checks |
-| `freeform_train/` | **Main line.** Freeform metasurface, 3 channels (xx, xy, yy). One folder per model family: `PatchTST/` (cascade, ridge-residual), `BA_PatchTST/` (BA / dual-branch), `Stru+time/` (time + geometry image), `GRU/`, `PINN/`, `Timer/` (Sundial / Timer / TimesFM / MOMENT / TimeMoE fine-tuning) |
+| `freeform_train/` | **Main line.** Freeform metasurface, 3 channels (xx, xy, yy). One folder per model family: `PatchTST/` (cascade, ridge-residual), `BA_PatchTST/` (BA / dual-branch), `Stru+time/` (time + geometry image), `GRU/`, `PINN/`, `FD_PINN/`, `Timer/` (Sundial / Timer / TimesFM / MOMENT / TimeMoE fine-tuning) |
 | `meta_train/` | Dielectric metamaterial (single channel): RNN, SegRNN, PatchTST and BA variants, plus the 2024 seq2seq / attention experiments and the reference cascaded-GRU models (`fully_trained_model/`) |
 | `graphene_train/` | Graphene dataset (single channel, length 600), the same model families |
 | `utils/` | Analysis: FFT ↔ S-parameter recovery, ACF/PACF, SVD / FID mode fits, OLS baselines, prefix-length sweep, batch-attention check. Small result figures are in `utils/results/` and `utils/figs/` |
@@ -121,6 +121,20 @@ cd freeform_train/PINN && python train.py
 Each folder has a `test.py` that reloads the checkpoints, plots a test sample and recovers
 S(f) by FFT. The OptoLLM 1M set can be used with `trian.py --dataset OptoLLM` or
 `Stru+time/train.py --data_source optollm`.
+
+**Frequency-domain PINN** (`model/FD_PINN.py`, `freeform_train/FD_PINN/`). It predicts each
+structure's spectrum S(f) on the 50 in-band FFT bins, as a linear estimate plus 16 resonances
+shared by the three channels, and maps it to the trace with the generator's exact operator
+(band limit, 0.2 cosine taper, CST pulse, port delay). It is scored as the window sweep scores
+ridge and truncation: R² on the fixed target and the S(f) error after completing the recorded
+trace. These scripts run from the repo root:
+
+```bash
+python freeform_train/FD_PINN/check_operator.py   # operator vs stored traces (float32 level, ~6e-8)
+python freeform_train/FD_PINN/train.py            # one run: --mat, --prefix (window), --head free for the ablation
+python freeform_train/FD_PINN/sweep.py --mat dataset/freeform_data_deembed20fs.mat   # every window, next to ridge
+sbatch freeform_train/FD_PINN/run_fd_pinn.sbatch   # benchmark + sweep on Explorer's gpu-short
+```
 
 The dielectric and graphene scripts use paths relative to the repo root:
 
