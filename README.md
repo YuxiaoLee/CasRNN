@@ -135,6 +135,7 @@ Analysis used in the report (run from the repo root):
 python utils/prefix_sweep_ols.py                              # Fig. 1 of the report, ~1 min
 CUDA_VISIBLE_DEVICES="" python utils/check_batch_attention.py # BA check, seconds
 python utils/window_sweep.py                                  # de-embedded window sweep vs truncation, a few min
+python utils/deembed_compare.py                               # reference vs 20 fs vs 27 fs at equal simulation time
 ```
 
 ## Not in the repo
