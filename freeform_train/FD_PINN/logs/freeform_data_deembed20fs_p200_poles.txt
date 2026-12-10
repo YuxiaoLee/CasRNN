@@ -1,0 +1,39 @@
+[data] dataset/freeform_data_deembed20fs.mat  window y[0:200] (20.0 fs)  target y[400:1200]  train (45000, 3, 1200)  val (5000, 3, 1200)  test (10000, 3, 2000)  de-embedded by 20 fs  device cuda
+[whiten] kept 398 of 600 prefix directions (variance above 0 x the largest, per channel); the MLP sees the 50 above 1e-08
+[model] head=poles K=16 hidden=512 depth=3 params=1424929  tau_init=20.0 fs (learned)  linear part=on  loss = MSE[200:1200] + 0.0312 * MSE[0:200]
+[ridge start] linear part = closed-form per-channel ridge of y[0:1200] (lambda on y[200:1200]): ch0 lambda 0.0001 val 0.03686, ch1 lambda 0.001 val 0.01651, ch2 lambda 0 val 0.03626
+[linear start] test R2 0.1871 on y[400:1200]  S(f) NMSE completion 0.0693
+epoch   0  (start)          val 0.02987  R2 0.8908
+epoch   1  train 0.02941  val 0.02947  R2 0.8922  tau  20.05 fs  lr 3.3e-04  1s
+epoch   2  train 0.02849  val 0.02822  R2 0.8968  tau  20.05 fs  lr 7.8e-04  1s
+epoch   3  train 0.02734  val 0.02727  R2 0.9003  tau  20.07 fs  lr 1.0e-03  1s
+epoch   4  train 0.02613  val 0.02669  R2 0.9024  tau  20.11 fs  lr 1.0e-03  1s
+epoch   5  train 0.02490  val 0.02625  R2 0.9040  tau  20.11 fs  lr 9.9e-04  1s
+epoch   6  train 0.02370  val 0.02606  R2 0.9047  tau  20.15 fs  lr 9.7e-04  1s
+epoch   7  train 0.02252  val 0.02612  R2 0.9045  tau  20.14 fs  lr 9.5e-04  1s
+epoch   8  train 0.02129  val 0.02634  R2 0.9037  tau  20.17 fs  lr 9.2e-04  1s
+epoch   9  train 0.02002  val 0.02675  R2 0.9022  tau  20.17 fs  lr 8.8e-04  1s
+epoch  10  train 0.01878  val 0.02715  R2 0.9007  tau  20.18 fs  lr 8.4e-04  1s
+epoch  11  train 0.01762  val 0.02755  R2 0.8993  tau  20.18 fs  lr 8.0e-04  1s
+epoch  12  train 0.01656  val 0.02788  R2 0.8981  tau  20.17 fs  lr 7.5e-04  1s
+epoch  13  train 0.01564  val 0.02831  R2 0.8965  tau  20.17 fs  lr 7.0e-04  1s
+epoch  14  train 0.01483  val 0.02862  R2 0.8953  tau  20.16 fs  lr 6.4e-04  1s
+epoch  15  train 0.01411  val 0.02866  R2 0.8952  tau  20.17 fs  lr 5.9e-04  1s
+epoch  16  train 0.01350  val 0.02921  R2 0.8932  tau  20.17 fs  lr 5.3e-04  1s
+epoch  17  train 0.01296  val 0.02940  R2 0.8925  tau  20.15 fs  lr 4.7e-04  1s
+epoch  18  train 0.01249  val 0.02951  R2 0.8921  tau  20.14 fs  lr 4.1e-04  1s
+epoch  19  train 0.01207  val 0.02980  R2 0.8910  tau  20.14 fs  lr 3.6e-04  1s
+epoch  20  train 0.01173  val 0.03000  R2 0.8903  tau  20.14 fs  lr 3.0e-04  1s
+epoch  21  train 0.01138  val 0.03024  R2 0.8894  tau  20.13 fs  lr 2.5e-04  1s
+epoch  22  train 0.01112  val 0.03029  R2 0.8892  tau  20.13 fs  lr 2.0e-04  1s
+epoch  23  train 0.01090  val 0.03032  R2 0.8891  tau  20.12 fs  lr 1.6e-04  1s
+epoch  24  train 0.01069  val 0.03043  R2 0.8887  tau  20.12 fs  lr 1.2e-04  1s
+epoch  25  train 0.01056  val 0.03043  R2 0.8887  tau  20.12 fs  lr 8.3e-05  1s
+epoch  26  train 0.01044  val 0.03049  R2 0.8885  tau  20.12 fs  lr 5.4e-05  1s
+epoch  27  train 0.01032  val 0.03058  R2 0.8882  tau  20.12 fs  lr 3.1e-05  1s
+epoch  28  train 0.01027  val 0.03061  R2 0.8881  tau  20.12 fs  lr 1.4e-05  1s
+epoch  29  train 0.01023  val 0.03062  R2 0.8880  tau  20.12 fs  lr 4.3e-06  1s
+epoch  30  train 0.01021  val 0.03062  R2 0.8880  tau  20.12 fs  lr 1.0e-06  1s
+[test] target y[400:1200]: MSE 0.02810  R2 0.2893  (predict-zero 0.0395)  block NMSE 0.669 0.954 0.918 0.746  best epoch 6  tau 20.15 fs
+[test] S(f) NMSE over 305-450 THz: truncation 0.5810  completion 0.0589  model spectrum 0.0591
+[saved] results/freeform_data_deembed20fs_p200_poles.json  logs/freeform_data_deembed20fs_p200_poles.txt  (0.6 min)
