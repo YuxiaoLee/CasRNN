@@ -1,0 +1,16 @@
+start task_design_head_anchored
+start task_design_head_free
+start task_design_head_anchored_ood_width
+start task_design_head_anchored_ood_kinetics
+start task_design_head_anchored_ood_box
+start task_design_head_anchored_ood_family
+start task_design_head_anchored_ood_init
+start task_early_obs
+start task_early_obs_I
+start task_early_obs_R1550
+start task_early_obs_I,R1550
+start task_observe_obs_I
+start task_observe_obs_R1550
+start task_observe_obs_I,R1550
+start task_observe_obs_I,Rband
+start task_observe_obs_I,R1550,Rband

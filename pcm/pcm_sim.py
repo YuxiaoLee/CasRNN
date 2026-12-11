@@ -11,7 +11,9 @@ Physics
   * Heat equation: implicit Euler, finite volumes on a graded rectilinear grid, and a
     thermal boundary conductance at every interface between different materials.
   * Joule heating: uniform in the doped heater. The drive is constant-voltage, so the
-    power falls as the heater resistance rises with temperature.
+    power falls as the heater resistance rises with temperature (TCR). An optional series
+    resistance (contacts, leads) divides the voltage. Voltage, current and heater resistance
+    are recorded.
   * PCM thermal model:
       - the amorphous heat capacity steps from 240 to 528 J/kg/K above T_F;
       - the crystalline fraction absorbs the latent heat of fusion, handled as an
@@ -22,7 +24,9 @@ Physics
     are phenomenological and NOT calibrated against GSST measurements.
   * Optics: normal-incidence reflectance from a transfer matrix for each PCM column. The
     crystalline fraction is mixed by Lorentz-Lorenz, and Si and SiO2 have thermo-optic
-    terms.
+    terms. Optional tabulated dispersion (nk_*) and extra probe channels (probes).
+
+The defaults reproduce dataset v1. `materials.py` holds literature-based parameter sets.
 """
 from __future__ import annotations
 
@@ -52,6 +56,8 @@ _PASSIVE = {
     FILL: (1.35, 2650.0, 1000.0),    # oxide where the device layer is etched (ASSUMED)
 }
 
+PASSIVE_NAMES = dict(sub=SUB, box=BOX, heater=HEATER, si=SI, ox=OX, alox=ALOX, sin=SIN, fill=FILL)
+
 DT_UNIT = 1e-10  # time steps are DT_UNIT * 2**k so LU factorizations can be reused
 
 
@@ -75,9 +81,12 @@ class Params:
     h_z_pcm: float = 21e-9         # vertical cell size in the PCM layer
     T0: float = 297.15             # 24 C at the far boundaries (Small 2023)
     G_tbc: float = 100e6           # W/m^2/K at every interface (Small 2023)
+    G_tbc_pcm: float | None = None  # W/m^2/K at the PCM's own interfaces (None: G_tbc)
+    passive: tuple = ()            # ((name, (k, rho, cp)), ...) overriding _PASSIVE; names as PASSIVE_NAMES
     # GSST thermal properties
     rho_pcm: float = 6200.0
     cp_low: float = 240.0          # crystal, and glass below T_F
+    cp_cr: float | None = None     # crystal, if different from the glass (None: cp_low)
     cp_high: float = 528.0         # amorphous / supercooled liquid above T_F
     cp_step_crystal: bool = False  # True: crystal also steps to cp_high above T_F (a T-only cp(T),
                                    # as a phase-blind COMSOL model would use)
@@ -102,8 +111,13 @@ class Params:
     E_growth: float = 2.2          # eV
     dH_atom: float = 0.141         # eV/atom, driving-force scale (147 kJ/kg x 92.5 g/mol)
     nuc_sigma: float = 0.0         # log-normal spread of the local nucleation propensity
+    kin_nose: tuple = ()           # (T [K], tau [s]): put the nucleation maximum at T with time tau,
+                                   # through (T_nuc_low, tau_nuc_low); E_nuc and T_nuc_high are unused
     # electrical
     tcr: float = 1.0e-3            # 1/K, heater temperature coefficient of resistance (ASSUMED)
+    r_series: float = 0.0          # series (contact, lead) resistance / heater resistance at T0
+    heater_R0: float = 45.0        # Ohm, heater resistance at T0; only scales the V and I outputs
+    heater_L: float = 200e-6       # m, heater length along the current; only scales V and I
     # optics (ASSUMED constants, no dispersion)
     wavelength: float = 1550e-9
     probe_band: tuple = ()         # if set, average R over these wavelengths [m] (camera-like)
@@ -117,6 +131,10 @@ class Params:
     n_heater: complex = 3.476 + 5e-3j  # free-carrier loss in the doped heater (ASSUMED)
     dndT_si: float = 1.8e-4
     dndT_ox: float = 1.0e-5
+    nk_pcm_am: tuple = ()          # (wavelength [m], n, k) arrays; overrides n_pcm_am if set
+    nk_pcm_cr: tuple = ()          # same for the crystal
+    nk_passive: tuple = ()         # ((name, (wavelength, n, k)), ...), name in si, ox, alox, sin
+    probes: tuple = ()             # extra reflectance channels: ((name, wavelengths [m]), ...) -> R_<name>
 
 
 # ----------------------------------------------------------------------------- grid
@@ -243,27 +261,50 @@ class Device:
         # passive property fields
         self.k_passive = np.zeros((self.nx, self.nz))
         self.rhocp_passive = np.zeros((self.nx, self.nz))
-        for code, (k, rho, cp) in _PASSIVE.items():
+        props = dict(_PASSIVE)
+        props.update({PASSIVE_NAMES[name]: v for name, v in p.passive})
+        for code, (k, rho, cp) in props.items():
             self.k_passive[mat == code] = k
             self.rhocp_passive[mat == code] = rho * cp
         # face geometry and interface resistances
         cls = _CLASS[mat]
+        G_pcm = p.G_tbc if p.G_tbc_pcm is None else p.G_tbc_pcm
+
+        def r_iface(c1, c2):
+            r = (c1 != c2) / p.G_tbc
+            return np.where((c1 != c2) & ((c1 == _CLASS[PCM]) | (c2 == _CLASS[PCM])), 1.0 / G_pcm, r)
         self.hx1 = (self.dx[:-1] / 2)[:, None]
         self.hx2 = (self.dx[1:] / 2)[:, None]
-        self.Rx = (cls[:-1, :] != cls[1:, :]) / p.G_tbc
+        self.Rx = r_iface(cls[:-1, :], cls[1:, :])
         self.hz1 = (self.dz[:-1] / 2)[None, :]
         self.hz2 = (self.dz[1:] / 2)[None, :]
-        self.Rz = (cls[:, :-1] != cls[:, 1:]) / p.G_tbc
+        self.Rz = r_iface(cls[:, :-1], cls[:, 1:])
 
     def _calibrate_kinetics(self):
         p = self.p
-        # nucleation k(T) = A exp(-E/kT) exp(-C / (T (Tm - T)^2)) through two (T, tau) points
-        T1, T2 = p.T_nuc_low, p.T_nuc_high
-        y1, y2 = -np.log(p.tau_nuc_low), -np.log(p.tau_nuc_high)
-        e1, e2 = p.E_nuc / (KB_EV * T1), p.E_nuc / (KB_EV * T2)
-        b1, b2 = 1 / (T1 * (p.Tm - T1) ** 2), 1 / (T2 * (p.Tm - T2) ** 2)
-        self.C_nuc = ((y1 + e1) - (y2 + e2)) / (b2 - b1)
-        self.lnA_nuc = y1 + e1 + self.C_nuc * b1
+        # nucleation k(T) = A exp(-E/kT) exp(-C / (T (Tm - T)^2))
+        if p.kin_nose:
+            # maximum (the TTT nose) at Tn with time tau_n, and through (T_nuc_low, tau_nuc_low)
+            Tn, tau_n = p.kin_nose
+            Tl = p.T_nuc_low
+            a = lambda T: 1 / (KB_EV * T)
+            b = lambda T: 1 / (T * (p.Tm - T) ** 2)
+            gamma = 1 / (KB_EV * Tn ** 2 * b(Tn) * (2 / (p.Tm - Tn) - 1 / Tn))  # d ln k/dT = 0 at Tn
+            yl, yn = -np.log(p.tau_nuc_low), -np.log(tau_n)
+            self.E_nuc = (yl - yn) / ((a(Tn) - a(Tl)) + gamma * (b(Tn) - b(Tl)))
+            self.C_nuc = gamma * self.E_nuc
+            self.lnA_nuc = yn + self.E_nuc * a(Tn) + self.C_nuc * b(Tn)
+            if self.E_nuc <= 0:
+                raise ValueError("nose calibration gives a negative activation energy; check kin_nose")
+        else:
+            # through two (T, tau) points at a given E_nuc
+            self.E_nuc = p.E_nuc
+            T1, T2 = p.T_nuc_low, p.T_nuc_high
+            y1, y2 = -np.log(p.tau_nuc_low), -np.log(p.tau_nuc_high)
+            e1, e2 = p.E_nuc / (KB_EV * T1), p.E_nuc / (KB_EV * T2)
+            b1, b2 = 1 / (T1 * (p.Tm - T1) ** 2), 1 / (T2 * (p.Tm - T2) ** 2)
+            self.C_nuc = ((y1 + e1) - (y2 + e2)) / (b2 - b1)
+            self.lnA_nuc = y1 + e1 + self.C_nuc * b1
         if self.C_nuc <= 0:
             raise ValueError("nucleation calibration gives a negative barrier; check tau/T points")
         # growth u(T) = u0 exp(-E/kT) (1 - exp(-dH (Tm - T) / (Tm k T)))
@@ -281,7 +322,7 @@ class Device:
         out = np.zeros_like(T)
         m = (T > 350.0) & (T < p.Tm - 1e-3)
         Tm_ = T[m]
-        out[m] = np.exp(self.lnA_nuc - p.E_nuc / (KB_EV * Tm_) - self.C_nuc / (Tm_ * (p.Tm - Tm_) ** 2))
+        out[m] = np.exp(self.lnA_nuc - self.E_nuc / (KB_EV * Tm_) - self.C_nuc / (Tm_ * (p.Tm - Tm_) ** 2))
         return out
 
     def growth_speed(self, T):
@@ -297,15 +338,32 @@ class Device:
     def _pcm_props(self, X, T):
         p = self.p
         cp_am = np.where(T < p.T_F, p.cp_low, p.cp_high)
-        cp = X * (cp_am if p.cp_step_crystal else p.cp_low) + (1 - X) * cp_am
+        cp_c = p.cp_low if p.cp_cr is None else p.cp_cr
+        cp = X * (cp_am if p.cp_step_crystal else cp_c) + (1 - X) * cp_am
         cp = cp + np.where(np.abs(T - p.Tm) < p.melt_halfwidth, X * p.dHf / (2 * p.melt_halfwidth), 0.0)
         k_cr = np.interp(T, p.T_kcr, (p.k_cr, p.k_cr_hot))
         k = X * k_cr + (1 - X) * np.where(T > p.Tm, p.k_liq, p.k_am)
         return k, p.rho_pcm * cp
 
-    def _pcm_index(self, X, T):
+    @staticmethod
+    def _nk(table, lam, default):
+        """Complex index from a (wavelength, n, k) table at lam, or the constant default."""
+        if table is None or len(table) == 0 or lam is None:
+            return default
+        wl, n, k = (np.asarray(a, dtype=float) for a in table)
+        return np.interp(lam, wl, n) + 1j * np.interp(lam, wl, k)
+
+    def _passive_nk(self, name, lam, default):
+        return self._nk(dict(self.p.nk_passive).get(name), lam, default)
+
+    def _pcm_index(self, X, T, lam=None):
+        """PCM index per cell; with lam of shape (n_lambda, 1) the result is (n_lambda, ncol, nz)."""
         p = self.p
-        ea, ec = p.n_pcm_am ** 2, p.n_pcm_cr ** 2
+        n_am = self._nk(p.nk_pcm_am, lam, p.n_pcm_am)
+        n_cr = self._nk(p.nk_pcm_cr, lam, p.n_pcm_cr)
+        ea, ec = np.asarray(n_am) ** 2, np.asarray(n_cr) ** 2
+        if ea.ndim:
+            ea, ec = ea[..., None], ec[..., None]
         fa, fc = (ea - 1) / (ea + 2), (ec - 1) / (ec + 2)
         f = X * fc + (1 - X) * fa
         return np.sqrt((1 + 2 * f) / (1 - f)) + p.dndT_pcm * (T - p.T0)
@@ -406,24 +464,38 @@ class Device:
         R_col = self._reflectance_col(X, T, lams[:, None]).mean(0)
         return float((R_col * self.dx_p).sum() / self.dx_p.sum()), R_col
 
+    def reflectance_probes(self, X, T):
+        """Area-averaged reflectance for each extra probe in p.probes, as {name: R}."""
+        out = {}
+        for name, lams in self.p.probes:
+            lams = np.atleast_1d(np.asarray(lams, dtype=float))
+            R_col = self._reflectance_col(X, T, lams[:, None]).mean(0)
+            out[name] = float((R_col * self.dx_p).sum() / self.dx_p.sum())
+        return out
+
     def _reflectance_col(self, X, T, lam):
         """Per-column reflectance; lam has shape (n_lambda, 1) and the result (n_lambda, ncol)."""
         p = self.p
         ncol = self.nxp
         Tp = T[self.pcm]
-        npcm = self._pcm_index(X, Tp)
+        npcm = self._pcm_index(X, Tp, lam)
         Tcol = T[: self.nxp]
         T_ox = (Tcol * self.ox_cols).sum(1) / self.ox_cols.sum(1)
         heat_cols = self.heater[: self.nxp]
         T_h = (Tcol * heat_cols).sum(1) / heat_cols.sum(1)
         T_box = (Tcol * self.box_cols).sum(1) / self.box_cols.sum(1)
-        layers = [(np.full(ncol, p.n_sin, dtype=complex), p.t_sin),
-                  (np.full(ncol, p.n_alox, dtype=complex), p.t_alox)]
+        n_sin = self._passive_nk("sin", lam, p.n_sin)
+        n_alox = self._passive_nk("alox", lam, p.n_alox)
+        n_ox = self._passive_nk("ox", lam, p.n_ox)
+        n_si = self._passive_nk("si", lam, p.n_si)
+        n_heater = n_si + (p.n_heater - p.n_si)  # doped Si: the undoped index plus free-carrier loss
+        layers = [(n_sin + np.zeros(ncol, dtype=complex), p.t_sin),
+                  (n_alox + np.zeros(ncol, dtype=complex), p.t_alox)]
         for j in reversed(range(self.nzp)):
-            layers.append((npcm[:, j].astype(complex), self.dz_p[j]))
-        layers += [((p.n_ox + p.dndT_ox * (T_ox - p.T0)).astype(complex), p.t_ox),
-                   ((p.n_heater + p.dndT_si * (T_h - p.T0)).astype(complex), p.t_si),
-                   ((p.n_ox + p.dndT_ox * (T_box - p.T0)).astype(complex), p.t_box)]
+            layers.append((npcm[..., j].astype(complex), self.dz_p[j]))
+        layers += [(n_ox + p.dndT_ox * (T_ox - p.T0) + 0j, p.t_ox),
+                   (n_heater + p.dndT_si * (T_h - p.T0) + 0j, p.t_si),
+                   (n_ox + p.dndT_ox * (T_box - p.T0) + 0j, p.t_box)]
         shape = (lam.shape[0], ncol)
         M = np.broadcast_to(np.eye(2, dtype=complex), shape + (2, 2)).copy()
         for n, d in layers:
@@ -434,7 +506,7 @@ class Device:
             m[..., 0, 0], m[..., 0, 1] = c, -1j * s / n
             m[..., 1, 0], m[..., 1, 1] = -1j * n * s, c
             M = M @ m
-        ns = p.n_si
+        ns = n_si
         B = M[..., 0, 0] + M[..., 0, 1] * ns
         Cc = M[..., 1, 0] + M[..., 1, 1] * ns
         r = (B - Cc) / (B + Cc)
@@ -490,15 +562,25 @@ class Device:
         w_p = self.dx_p[:, None] * self.dz_p[None, :]
         w_p = w_p / w_p.sum()
         melted = np.zeros(X.shape, dtype=bool)
+        t_above = np.zeros(X.shape)  # time each PCM cell spends above Tm
         T_peak = T[sl].copy()
-        rec = {k_: [] for k_ in ("t", "P", "T_heater", "T_pcm_mean", "T_pcm_max", "T_pcm_min",
-                                 "X_mean", "liq_frac", "R")}
+        rec = {k_: [] for k_ in ("t", "P", "P_nom", "V", "I", "R_heater", "T_heater", "T_heater_max",
+                                 "T_pcm_mean", "T_pcm_max", "T_pcm_min", "X_mean", "liq_frac", "R")}
+        for name, _ in p.probes:
+            rec[f"R_{name}"] = []
         rec_Rcol = []
+        s_ser, R0, L_h = p.r_series, p.heater_R0, p.heater_L
 
-        def _record(P):
+        def _record(P, P_nom, rho_h):
             rec["t"].append(t)
             rec["P"].append(P)
+            rec["P_nom"].append(P_nom)
+            V = R0 * (1 + s_ser) * np.sqrt(max(P_nom, 0.0) * L_h / R0)  # P_nom: heater power at T0
+            rec["V"].append(V)
+            rec["I"].append(V / (R0 * (rho_h + s_ser)))
+            rec["R_heater"].append(R0 * rho_h)
             rec["T_heater"].append(float((T * self.heater_w).sum() / heater_area))
+            rec["T_heater_max"].append(float(T[self.heater].max()))
             Tp = T[sl]
             rec["T_pcm_mean"].append(float((Tp * w_p).sum()))
             rec["T_pcm_max"].append(float(Tp.max()))
@@ -508,8 +590,11 @@ class Device:
             R, Rc = self.reflectance(X, T)
             rec["R"].append(R)
             rec_Rcol.append(Rc)
+            for name, Rp in self.reflectance_probes(X, T).items():
+                rec[f"R_{name}"].append(Rp)
 
-        _record(0.0)
+        T_h0 = (T * self.heater_w).sum() / heater_area
+        _record(0.0, 0.0, 1 + p.tcr * (T_h0 - p.T0))
         t_wall = time.perf_counter()
         while t < t_end * (1 - 1e-12):
             Tp = T[sl]
@@ -519,7 +604,12 @@ class Device:
             step = min(dt, nb - t)
             cacheable = step == dt
             T_h = (T * self.heater_w).sum() / heater_area
-            P = float(pulse(t + step)) / (1 + p.tcr * (T_h - p.T0))
+            rho_h = 1 + p.tcr * (T_h - p.T0)  # heater resistance / R0
+            P_nom = float(pulse(t + step))
+            if s_ser == 0:
+                P = P_nom / rho_h
+            else:  # V^2 R_h / (R_h + R_s)^2, with P_nom the heater power at T0
+                P = P_nom * rho_h * (1 + s_ser) ** 2 / (rho_h + s_ser) ** 2
             A, C, bbc = self._assemble(k, rhocp, step)
             Q = np.where(self.heater, P / (p.w_heater * p.t_si), 0.0) * self.area
             Q[sl] += Q_lat * self.area[sl]
@@ -536,13 +626,15 @@ class Device:
                 n_rej += 1
                 continue
             Xn, gain = self._kinetics(X, Tpn, step, nuc_mult)
-            dH = np.clip(p.dHf - (p.cp_high - p.cp_low) * (p.Tm - Tpn), p.dHc, p.dHf)
+            cp_c = p.cp_low if p.cp_cr is None else p.cp_cr
+            dH = np.clip(p.dHf - (p.cp_high - cp_c) * (p.Tm - Tpn), p.dHc, p.dHf)
             Q_lat = p.rho_pcm * dH * gain / step
             T, X, t = Tn, Xn, t + step
             melted |= Tpn > p.Tm
+            t_above += step * (Tpn > p.Tm)
             np.maximum(T_peak, Tpn, out=T_peak)
             n_steps += 1
-            _record(P)
+            _record(P, P_nom, rho_h)
             while keep_maps and t >= keep_maps[0]:
                 maps.append((t, X.copy(), T.copy()))
                 keep_maps.pop(0)
@@ -563,6 +655,7 @@ class Device:
         out["T_final"] = T
         out["T_peak"] = T_peak
         out["melted"] = melted
+        out["t_above_Tm"] = t_above
         out["melt_frac"] = float((melted * w_p).sum())
         out["amorph_frac"] = float(((X < 0.5) * w_p).sum())
         out["maps"] = maps

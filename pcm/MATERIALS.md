@@ -4,7 +4,7 @@ Literature compilation of 2026-12-10, for calibrating `pcm_sim.py` and for the d
 
 **Verification status.** The compilation was made by a literature-search agent. Two claims were spot-checked against the cached full texts:
 - The GSST TTT nose at ~820 K is stated in the text of arXiv:2307.06216 (data from Vitale22).
-- Zhang19 gives the GSST optical constants only in a figure. The crystalline k ≈ 0.42 at 1550 nm rests on two secondary sources (Lawson24, Fang21) and was not read off the original figure.
+- The GSST optical constants come from Zhang19: 1550 nm values from its Supplementary Note 7 table, and dispersion over 0.55–3 µm digitized from its Fig. 5 (`optics/`, est. error ±0.03 in n, ±0.01 in k). The earlier crystalline k ≈ 0.42 came from secondary sources (Lawson24, Fang21) and is replaced by the table's 0.35. Batch spread: crystalline k at 1550 nm 0.15 (250 °C anneal) to 0.48 (350 °C) in US 10,634,938; amorphous n 3.21–3.62.
 - The Vitale22 claims (no crystallization under 10 ms, ≥760 K needed for sub-second) could not be checked: only a landing page was cached. They agree in direction with every GSST device SET in Section 4 being ≥11 ms.
 
 ## 1. GSST: v1 simulator values against the literature
@@ -18,17 +18,21 @@ Literature compilation of 2026-12-10, for calibrating `pcm_sim.py` and for the d
 | ΔH fusion | not measured; 147 kJ/kg is GST's value | borrowed | Popescu24 SI |
 | Tx | ~453 K onset in slow in-situ heating; at 595 K it takes ~60 s | – | Aryana21, Vitale22 |
 | kinetics | Ea ≈ 3.2 eV; nucleation-dominated. TTT nose ~820 K. Nothing crystallizes in under 10 ms; sub-second crystallization needs ≥760 K. Device SETs run 25 ms (50 × 0.5 ms) to 1 s; 500 ms at a simulated 550–630 K | nose 740 K with τ ≈ 60 µs, ~170× faster than the measured minimum. 0.3 s at 573 K fits ZhangY21 but not Vitale22. The 2 cm/s growth cap has no source | Vitale22, 2307.06216, Zhang19, ZhangY21, Sun25 |
-| n + ik at 1550 nm | a 3.38 + 1.8×10⁻⁴i; c 5.0 + 0.42i (Δn 1.75, FOM 4.2) | c 5.10 + 0.002i, ~200× too little loss | Lawson24 citing Zhang19; Fang21 |
+| n + ik at 1550 nm | a 3.32 + 1.7×10⁻⁴i; c 5.08 + 0.35i (Δn 1.76). Anneal spread c k 0.15–0.48, a n 3.21–3.62 | c 5.10 + 0.002i, ~175× too little loss | Zhang19 SI Note 7; US 10,634,938 |
 | TBC | c-GSST/Al2O3 20 MW/m²K | 100 (as modelled in Aryana23) | Aryana21 |
 
-**Effect of the crystalline loss on v1 reflectance** (v1 stack, uniform X, room temperature, `Device.reflectance`):
+**Effect of the crystalline loss on reflectance** (Aryana stack: 875 nm SiN / 25 nm Al2O3 / 210 nm GSST / 30 nm SiO2 / 180 nm Si / 3 µm BOX; uniform X, room temperature; `calibrate.py optics`):
 
-| n_c | R(X) at X = 0, 0.1, …, 1 | R(1) − R(0) |
+| optics | R(X) at 1550 nm, X = 0, 0.1, …, 1 | R(1) − R(0) |
 |---|---|---|
-| 5.10 + 0.002i (v1) | 0.349 0.329 0.320 0.331 0.369 0.439 0.531 0.629 0.717 0.786 0.834 | +0.485 |
-| 5.0 + 0.42i | 0.349 0.299 0.254 0.222 0.212 0.225 0.259 0.304 0.349 0.386 0.410 | +0.060 |
+| v1: c 5.10 + 0.002i, no dispersion | 0.349 0.329 0.320 0.331 0.369 0.439 0.531 0.629 0.717 0.786 0.834 | +0.485 |
+| secondary sources: c 5.0 + 0.42i | 0.349 0.299 0.254 0.222 0.212 0.225 0.259 0.304 0.349 0.386 0.410 | +0.060 |
+| Zhang19 table, 1550 nm constants | 0.345 0.301 0.264 0.243 0.244 0.269 0.313 0.365 0.415 0.454 0.476 | +0.131 |
+| Zhang19 dispersion + tabulated stack | 0.348 0.296 0.251 0.223 0.221 0.249 0.299 0.359 0.416 0.462 0.488 | +0.140 |
+| same, 250 °C anneal (k 0.15) | 0.348 0.311 0.280 0.262 0.265 0.293 0.344 0.410 0.478 0.539 0.587 | +0.239 |
+| same, 350 °C anneal (k 0.48) | 0.348 0.292 0.247 0.228 0.248 0.302 0.374 0.443 0.494 0.518 0.502 | +0.154 |
 
-With the literature loss the 1550 nm contrast is 8× smaller and R(X) is U-shaped, so R(0) = R(0.8). Averaged over 0.9–1.7 µm without dispersion, the relative change on full crystallization is +33 % for v1 and −18 % for the literature value. Aryana23 measured ~23 % in its SWIR camera band; the comparison needs dispersive n, k.
+With literature loss R(X) is U-shaped at 1550 nm: R(0) ≈ R(0.7), so a single 1550 nm reading cannot tell a partly amorphized film from a crystalline one near the dip. The camera-band comparison with Aryana23 is in `CALIBRATION.md` §4: the tabulated constants give a 3–11 % drop where Aryana23 measured ~23 %.
 
 ## 2. Other materials
 

@@ -206,14 +206,16 @@ Each cell is ID / OOD. The lookup is the closest ID training trace, chosen with 
 
 ## 7. Caveats and next steps
 
+Dataset v2 (`gen_dataset_v2.py`, `CALIBRATION.md`) addresses the first two points below; its results are in `RESULTS_v2.md`.
+
 - **Dataset diversity.** The drive family is RESET-like: amplitudes are 0.7–1.8× the melting onset. Events are therefore dominated by amorphization from a crystalline start, and the phase trajectories repeat (Section 5).
   - A v2 dataset needs more varied initial states (partial and patterned phase maps) and crystallization (SET) pulses. Section 6 shows that without them the networks do not generalize to new initial states.
   - Keep the held-out splits of Section 6 (width, pulse count, initial state) as standard tests.
 - **Kinetics and optics are assumed, not validated** (`VALIDATION.md`), and a literature check (`MATERIALS.md`) finds three v1 GSST inputs off. The networks learn the simulator, so v1 says nothing about real devices until these are fixed.
-  - **Crystalline loss at 1550 nm.** v1 uses n_c = 5.10 + 0.002i; the literature gives about 5.0 + 0.42i. With 0.42i the 1550 nm contrast between fully crystalline and fully amorphous drops from 0.485 to 0.060 (uniform films, room temperature). R(X) becomes U-shaped with its minimum near X = 0.4, and R(0) = R(0.8). Single-wavelength R is then an even weaker state readout than in Section 4.
+  - **Crystalline loss at 1550 nm.** v1 uses n_c = 5.10 + 0.002i; Zhang 2019's table gives 5.08 + 0.35i. With it the 1550 nm contrast between fully crystalline and fully amorphous drops from 0.485 to 0.14 (uniform films, room temperature), and R(X) becomes U-shaped with its minimum near X = 0.4 and R(0) ≈ R(0.7). Single-wavelength R is then an even weaker state readout than in Section 4. (An earlier secondary-source value, 5.0 + 0.42i, gave 0.060.)
   - **Kinetics.** The measured GSST TTT nose is near 820 K (v1: 740 K). No device SET in the literature is shorter than about 11 ms, while v1 crystallizes in ~60 µs near the nose. The v1 growth speed (2 cm/s) has no source. Regrowth during cooling, the GRU's hardest class (Section 4), rests on that number.
   - **Melting and interfaces.** GSST re-amorphizes above ~890–900 K (v1: Tm = 873 K). The one measured GSST/Al2O3 boundary conductance is 20 MW/m²K (v1: 100). The crystalline ρc_p is ~20 % higher than in v1.
-  - **BOX.** The sister platform of the validation device uses a ~1 µm BOX; v1 uses 3 µm, chosen by fitting (`reports/`).
+  - **BOX and cap.** Platforms differ: the Lincoln Laboratory test platform uses a 3 µm BOX, Garud/Popescu 2024 ~1 µm, AIM 2 µm. Popescu's voltages favour a TCR near 1e-3, which puts the validation device on 2–3 µm, consistent with v1's 3 µm. The 875 nm SiNx cap slows cooling up to 4× (`CALIBRATION.md`).
 - **Physics constraint.** Make X evolve only through increments gated by temperature, so it cannot change below about 550 K. That would remove the cold-tail drift and should help the regrowth events.
 - **Segment-wise RNN** (as in the repo's SegRNN). Running the GRU over 0.5–1 µs segments would make training about 5–10× faster than step-by-step.
 - **Next event families.** Crystallization (ms, SET) events and multi-event history inputs, for closed-loop programming as in Garud et al. 2024. Longer horizons and model-predictive pulse design on top of the forecaster.

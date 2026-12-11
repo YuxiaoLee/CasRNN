@@ -1,0 +1,6 @@
+start task_early_obs 20:35:50
+start task_early_obs_I 20:35:50
+start task_early_obs_R1550 20:35:50
+start task_early_obs_I,R1550 20:35:50
+start task_observe_obs_I,R1550,Rband 20:58:17
+all done 21:05:48

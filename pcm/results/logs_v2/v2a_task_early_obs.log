@@ -1,0 +1,122 @@
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/train_v2.py:380: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  print(f"  step {step:6d}  train {float(loss):.4f}  val {v:.4f}  ("
+  step   1000  train -0.1936  val 0.1803  (trace 0.0418 Xf 0.0881 fin 0.0222 risk 0.0283)  (66 s)
+  step   2000  train -0.2856  val 0.1594  (trace 0.0297 Xf 0.0839 fin 0.0200 risk 0.0258)  (132 s)
+  step   3000  train -0.3730  val 0.1179  (trace 0.0236 Xf 0.0565 fin 0.0159 risk 0.0219)  (199 s)
+  step   4000  train -0.4492  val 0.1124  (trace 0.0218 Xf 0.0556 fin 0.0143 risk 0.0206)  (265 s)
+  step   5000  train -0.3752  val 0.1319  (trace 0.0269 Xf 0.0656 fin 0.0181 risk 0.0214)  (332 s)
+  step   6000  train -0.3966  val 0.1205  (trace 0.0241 Xf 0.0581 fin 0.0153 risk 0.0230)  (398 s)
+  step   7000  train -0.4875  val 0.1082  (trace 0.0223 Xf 0.0523 fin 0.0130 risk 0.0207)  (465 s)
+  step   8000  train -0.4781  val 0.1225  (trace 0.0241 Xf 0.0611 fin 0.0160 risk 0.0213)  (531 s)
+  step   9000  train -0.5162  val 0.1042  (trace 0.0197 Xf 0.0516 fin 0.0125 risk 0.0204)  (598 s)
+  step  10000  train -0.4015  val 0.1100  (trace 0.0202 Xf 0.0541 fin 0.0138 risk 0.0220)  (664 s)
+  step  11000  train -0.3447  val 0.1504  (trace 0.0259 Xf 0.0778 fin 0.0173 risk 0.0294)  (730 s)
+  step  12000  train -0.3939  val 0.1127  (trace 0.0202 Xf 0.0558 fin 0.0144 risk 0.0223)  (797 s)
+  step  13000  train -0.5654  val 0.0980  (trace 0.0182 Xf 0.0473 fin 0.0121 risk 0.0204)  (863 s)
+  step  14000  train -0.5891  val 0.0970  (trace 0.0178 Xf 0.0472 fin 0.0117 risk 0.0202)  (930 s)
+  step  15000  train -0.5225  val 0.1005  (trace 0.0180 Xf 0.0486 fin 0.0127 risk 0.0212)  (996 s)
+  step  16000  train -0.6395  val 0.0999  (trace 0.0176 Xf 0.0494 fin 0.0116 risk 0.0213)  (1063 s)
+  step  17000  train -0.6060  val 0.0996  (trace 0.0174 Xf 0.0491 fin 0.0115 risk 0.0216)  (1129 s)
+  step  18000  train -0.6642  val 0.0994  (trace 0.0172 Xf 0.0485 fin 0.0114 risk 0.0224)  (1196 s)
+  step  19000  train -0.6306  val 0.0996  (trace 0.0172 Xf 0.0482 fin 0.0114 risk 0.0228)  (1262 s)
+  step  20000  train -0.6976  val 0.0992  (trace 0.0172 Xf 0.0480 fin 0.0114 risk 0.0227)  (1329 s)
+{
+"task": "early",
+"obs": "",
+"head": "anchored",
+"ood": "none",
+"n_train": 16800,
+"steps": 20000,
+"seed": 0,
+"tag": "v2a",
+"data": "data/v2/pcm_switch_v2.npz",
+"train_s": 1328.61682,
+"params": 3706132,
+"n_test": 2100,
+"f0_mae_Xf_mean": 0.05014,
+"f0_cov90_Xf_mean": 0.91429,
+"f0_mae_melt_frac": 0.08731,
+"f0_cov90_melt_frac": 0.81571,
+"f0_mae_amorph_frac": 0.05654,
+"f0_cov90_amorph_frac": 0.87429,
+"f0_mae_T_pcm_peak": 44.99368,
+"f0_cov90_T_pcm_peak": 0.8419,
+"f0_mae_T_heater_peak": 46.86155,
+"f0_cov90_T_heater_peak": 0.83238,
+"f0_auroc_risk": 0.9724,
+"f0_mae_Xf_map": 0.04432,
+"f0_mae_Xf_mean_switched": 0.08072,
+"f0_future_T_heater": 13.09773,
+"f0_future_T_pcm_max": 15.65178,
+"f0_future_X_mean": 0.05109,
+"f0_future_R_1550": 0.05459,
+"f0.25_mae_Xf_mean": 0.05014,
+"f0.25_cov90_Xf_mean": 0.91429,
+"f0.25_mae_melt_frac": 0.08731,
+"f0.25_cov90_melt_frac": 0.81571,
+"f0.25_mae_amorph_frac": 0.05654,
+"f0.25_cov90_amorph_frac": 0.87429,
+"f0.25_mae_T_pcm_peak": 44.99368,
+"f0.25_cov90_T_pcm_peak": 0.8419,
+"f0.25_mae_T_heater_peak": 46.86155,
+"f0.25_cov90_T_heater_peak": 0.83238,
+"f0.25_auroc_risk": 0.9724,
+"f0.25_mae_Xf_map": 0.04432,
+"f0.25_mae_Xf_mean_switched": 0.08072,
+"f0.25_future_T_heater": 12.72466,
+"f0.25_future_T_pcm_max": 15.37299,
+"f0.25_future_X_mean": 0.05226,
+"f0.25_future_R_1550": 0.05615,
+"f0.5_mae_Xf_mean": 0.05014,
+"f0.5_cov90_Xf_mean": 0.91429,
+"f0.5_mae_melt_frac": 0.08731,
+"f0.5_cov90_melt_frac": 0.81571,
+"f0.5_mae_amorph_frac": 0.05654,
+"f0.5_cov90_amorph_frac": 0.87429,
+"f0.5_mae_T_pcm_peak": 44.99368,
+"f0.5_cov90_T_pcm_peak": 0.8419,
+"f0.5_mae_T_heater_peak": 46.86155,
+"f0.5_cov90_T_heater_peak": 0.83238,
+"f0.5_auroc_risk": 0.9724,
+"f0.5_mae_Xf_map": 0.04432,
+"f0.5_mae_Xf_mean_switched": 0.08072,
+"f0.5_future_T_heater": 11.9581,
+"f0.5_future_T_pcm_max": 14.68146,
+"f0.5_future_X_mean": 0.05296,
+"f0.5_future_R_1550": 0.05712,
+"f0.75_mae_Xf_mean": 0.05014,
+"f0.75_cov90_Xf_mean": 0.91429,
+"f0.75_mae_melt_frac": 0.08731,
+"f0.75_cov90_melt_frac": 0.81571,
+"f0.75_mae_amorph_frac": 0.05654,
+"f0.75_cov90_amorph_frac": 0.87429,
+"f0.75_mae_T_pcm_peak": 44.99368,
+"f0.75_cov90_T_pcm_peak": 0.8419,
+"f0.75_mae_T_heater_peak": 46.86155,
+"f0.75_cov90_T_heater_peak": 0.83238,
+"f0.75_auroc_risk": 0.9724,
+"f0.75_mae_Xf_map": 0.04432,
+"f0.75_mae_Xf_mean_switched": 0.08072,
+"f0.75_future_T_heater": 10.92183,
+"f0.75_future_T_pcm_max": 13.69237,
+"f0.75_future_X_mean": 0.05329,
+"f0.75_future_R_1550": 0.05752,
+"f1_mae_Xf_mean": 0.05014,
+"f1_cov90_Xf_mean": 0.91429,
+"f1_mae_melt_frac": 0.08731,
+"f1_cov90_melt_frac": 0.81571,
+"f1_mae_amorph_frac": 0.05654,
+"f1_cov90_amorph_frac": 0.87429,
+"f1_mae_T_pcm_peak": 44.99368,
+"f1_cov90_T_pcm_peak": 0.8419,
+"f1_mae_T_heater_peak": 46.86155,
+"f1_cov90_T_heater_peak": 0.83238,
+"f1_auroc_risk": 0.9724,
+"f1_mae_Xf_map": 0.04432,
+"f1_mae_Xf_mean_switched": 0.08072,
+"f1_future_T_heater": 9.55264,
+"f1_future_T_pcm_max": 12.3683,
+"f1_future_X_mean": 0.05308,
+"f1_future_R_1550": 0.05741
+}
