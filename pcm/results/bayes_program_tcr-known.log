@@ -1,0 +1,33 @@
+1509120 surrogate sequences (501 s)
+switching time (X = 0.5):
+  early                    corr -0.02  MAE 1.08 us
+  plug-in                  corr 0.73  MAE 0.40 us
+  marginal (median draw)   corr 0.73  MAE 0.40 us
+  true parameters          corr 0.97  MAE 0.15 us
+  constant                 corr None  MAE 0.58 us
+open loop, hit within +-0.1:   X*=0.25   X*=0.50   X*=0.75
+  early, mean                    0.05      0.06      0.12
+  plug-in, mean                  0.22      0.22      0.38
+  marginal, mean                 0.23      0.24      0.29
+  marginal, max P(hit)           0.20      0.23      0.27
+  true parameters, mean          0.42      0.43      0.62
+  marginal's own predicted hit rate: 0.22 / 0.24 / 0.30
+trial 1: 356 new simulations, 831 still active (574 s)
+trial 2: 523 new simulations, 459 still active (640 s)
+trial 3: 163 new simulations, 222 still active (661 s)
+trial 4: 41 new simulations, 105 still active (667 s)
+trial 5: 8 new simulations, 44 still active (670 s)
+trial 6: 4 new simulations, 9 still active (672 s)
+trial 7: 0 new simulations, 3 still active (672 s)
+trial 8: 0 new simulations, 0 still active (672 s)
+strategy level  hit<=1  <=2   <=3   <=4   <=6   <=8  median (mean) trials, miss = 9   stuck
+bisect   0.25   0.20  0.41  0.63  0.78  0.96  0.97   3 (3.17)   0.03
+bisect   0.50   0.23  0.42  0.62  0.80  0.93  0.94   3 (3.24)   0.06
+bisect   0.75   0.27  0.45  0.72  0.85  0.96  0.96   3 (2.95)   0.04
+shift    0.25   0.20  0.57  0.79  0.92  0.97  0.97   2 (2.64)   0.03
+shift    0.50   0.23  0.69  0.86  0.91  0.94  0.94   2 (2.55)   0.06
+shift    0.75   0.27  0.67  0.86  0.92  0.95  0.96   2 (2.49)   0.04
+bayes    0.25   0.20  0.57  0.81  0.94  0.97  0.97   2 (2.60)   0.03
+bayes    0.50   0.23  0.67  0.87  0.93  0.94  0.94   2 (2.55)   0.06
+bayes    0.75   0.27  0.72  0.93  0.94  0.96  0.96   2 (2.32)   0.04
+done (672 s)

@@ -6,6 +6,8 @@ import argparse
 import json
 import os
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -104,14 +106,55 @@ def observe(runs):
     table(["R² of hidden parameter"] + obs, [[n] + [f(r.get("r2_" + n), ".2f") for r in rs] for n in names])
 
 
+def chain(tag):
+    path = os.path.join(HERE, "results", "runs_chain.jsonl")
+    if not os.path.exists(path):
+        return
+    rs = [json.loads(l) for l in open(path)]
+    rs = [r for r in rs if r.get("tag") == tag]
+    if not rs:
+        return
+    groups = {"with final maps": [r for r in rs if not r["no_xf"]], "without final maps": [r for r in rs if r["no_xf"]]}
+    mean = lambda rr, k: float(np.mean([r[k] for r in rr if k in r])) if any(k in r for r in rr) else None
+    print(f"### Multi-event: k earlier events of the same device as context (targets with >= 3 earlier events, "
+          f"n = {rs[0]['n_t3']}; mean over seeds)\n")
+    items = [("mae_T_pcm_peak", "GSST peak T (K)", ".1f"), ("mae_Xf_mean", "final X", ".4f"),
+             ("mae_Xf_mean_switched", "final X, switched", ".4f"), ("mae_melt_frac", "melted fraction", ".4f"),
+             ("auroc_risk", "risk AUROC", ".3f"), ("cov90_Xf_mean", "final X 90 % coverage", ".3f")]
+    head = ["context", "f"] + [n for _, n, _ in items]
+    rows = []
+    for gname, rr in groups.items():
+        if not rr:
+            continue
+        for k in (0, 1, 2, 3):
+            for fv in (0, 0.5):
+                rows.append([f"{gname}, k = {k} (n seeds {len(rr)})" if fv == 0 else "", f"{fv:g}"]
+                            + [f(mean(rr, f"k{k}_f{fv:g}_{key}"), fmt) for key, _, fmt in items])
+    r0 = groups["with final maps"] or rs
+    for name, pre in (("early model, current, no history", "ref_early_I_f0"), ("", "ref_early_I_f0.5"),
+                      ("design model, all parameters known", "ref_design")):
+        fv = "0.5" if pre.endswith("0.5") else ("0" if "early" in pre else "–")
+        rows.append([name, fv] + [f(mean(r0, f"{pre}_{key}"), fmt) for key, _, fmt in items])
+    table(head, rows)
+    names = sorted({k.split("_r2_")[1] for k in r0[0] if "_r2_" in k}, key=lambda n: -mean(r0, f"k5_r2_{n}"))
+    print(f"R² of the hidden parameters vs k (one target per test device, n = {r0[0]['n_t5']}; with final maps)\n")
+    table(["parameter"] + [f"k = {k}" for k in range(6)],
+          [[n] + [f(mean(r0, f"k{k}_r2_{n}"), ".2f") for k in range(6)] for n in names[:6]]
+          + [["others (min to max at k = 5)", "", "", "", "", "",
+              f"{min(mean(r0, f'k5_r2_{n}') for n in names[6:]):.2f} to {max(mean(r0, f'k5_r2_{n}') for n in names[6:]):.2f}"]])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", default="v2a")
-    runs = load(ap.parse_args().tag)
+    ap.add_argument("--chain_tag", default="c1")
+    a = ap.parse_args()
+    runs = load(a.tag)
     design(runs)
     ood(runs)
     early(runs)
     observe(runs)
+    chain(a.chain_tag)
 
 
 if __name__ == "__main__":

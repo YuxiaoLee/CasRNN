@@ -1,6 +1,6 @@
 # PCM switching: dataset v2 and three tasks
 
-Results as of 2026-12-10. Runs are in `results/runs_v2.jsonl` (tag `v2a`), one log per run in `results/logs_v2/`; `python v2_table.py` prints every table below. Calibration of the simulator inputs is in `CALIBRATION.md`; the v1 study is in `RESULTS.md`.
+Results as of 2026-12-10. Runs are in `results/runs_v2.jsonl` (tag `v2a`) and `results/runs_chain.jsonl` (tag `c1`), one log per run in `results/logs_v2/` and `results/logs_chain/`; `python v2_table.py` prints the tables of Sections 3–7. The closed-loop study is in `results/closed_loop.json` and `results/closed_loop.log`. Calibration of the simulator inputs is in `CALIBRATION.md`; the v1 study is in `RESULTS.md`.
 
 The survey in `reports/` found that predicting v1's fixed-device traces was not what experiments need. Hu's group and others measure one event at a time, know the device geometry but not its exact material state, and read the device out electrically and with a camera. v2 is built around three questions that follow from that:
 
@@ -173,13 +173,202 @@ R² of the hidden parameters (0 = no better than the mean):
   - Two scalar reflectances cannot pin down a 32×16 map.
 - **Without the initial map, the final state is uncertain too** (0.15–0.18, against 0.035 in the early task where X0 is known). The device's history, or a camera image before the pulse, is worth more than any in-pulse sensor studied here.
 
-## 7. Problems found while running, and their fixes
+## 7. Multi-event inference (`train_chain.py`)
+
+One event cannot identify the material, so the network now also sees the k most recent *earlier* events on the same device (one chain of dataset v2). Each context event gives:
+- its drive and its current, 1550 nm and camera-band traces;
+- its pre-pulse reflectances;
+- 8×4 summaries of its initial and final maps (a readout after every pulse).
+
+Later events are excluded: they start from a copy of the target's final state.
+
+A set encoder (a GRU per event with mean and max pooling over time, then a masked mean over events) gives a device embedding. The embedding predicts the 19 hidden parameters and conditions the early-decision model for the target event (initial map and geometry known, current observed up to f). Training samples k uniformly up to the number of earlier events. Results are in `results/runs_chain.jsonl` (tag `c1`; two seeds with final maps, one without).
+
+Test targets with at least three earlier events (1,050 events), MAE:
+
+| context | GSST peak T (K), plan only | with current to f = 0.5 | final X, plan only | with current to f = 0.5 |
+|---|---|---|---|---|
+| no history (k = 0) | 42.5 | 38.4 | 0.047 | 0.044 |
+| k = 1 | 31.7 | 29.5 | 0.036 | 0.035 |
+| k = 2 | 30.6 | 28.4 | 0.034 | 0.034 |
+| k = 3 | 30.3 | **28.0** | 0.034 | **0.033** |
+| k = 3, without the earlier final maps | 31.2 | 26.9 | 0.034 | 0.033 |
+| early model (Section 5), no history | 41.8 | 31.1 | 0.047 | 0.037 |
+| design model, every parameter known | 8.1 | | 0.011 | |
+
+R² of the hidden parameters against k (one target per test device, 350 devices):
+
+| parameter | k = 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| series resistance | 0.00 | 0.87 | 0.91 | 0.93 | 0.94 | 0.95 |
+| heater TCR | 0.00 | 0.76 | 0.84 | 0.87 | 0.89 | 0.90 |
+| the other 17 | | | | | | −0.03 to 0.01 |
+
+- **One earlier pulse is worth as much as watching the current.** It cuts the plan-only peak-T error from 42.5 to 31.7 K, about what the current gave the early model (31.1 K). History and current together reach 28 K. Returns diminish after the first one or two events.
+- **The earlier final maps are not needed** (31.2 vs 30.3 K without them, within seed noise). The electrical traces of earlier pulses carry the information.
+- **The material still cannot be identified.** Even with five earlier events and their outcomes, every GSST thermal, melting, kinetic and optical parameter stays at R² ≈ 0. The TCR improves from 0.76 to 0.90 as events accumulate, and the series resistance again comes from the drive amplitudes. History supplies an effective "how this device heats" that the network uses without resolving the parameters, and the remaining gap to the design model (28 vs 8 K) is that unresolved material.
+
+## 8. Closed-loop programming (`closed_loop.py`)
+
+- **The task: multilevel RESET with one pulse.** On a fully crystalline pixel, reach a target crystalline fraction X* = 0.25, 0.5 or 0.75 with one pulse of fixed amplitude, by choosing when to end it.
+  - Also full RESET (X ≤ 0.05) with the shortest pulse, which limits peak temperature and energy.
+  - Devices: the first 120 test chains (never seen in training).
+  - Amplitude: 1.15× the 5 µs melting onset computed with *nominal* material values but the true geometry and heater electrics (TCR, series resistance). The true onset differs from the nominal by 4.6 % (sd; −12 % to +12 %).
+  - Correction (Section 11): the amplitude therefore compensates each heater's TCR, which is hidden from the early models. A model that does not know the TCR reads the compensation as a stronger or weaker drive, and this is the main error of the plan-only controller.
+- **The physics makes this hard.** With the oracle's end times, X falls from 0.75 to 0.25 within a median 0.6 µs (10 % of devices: 0.2 µs), around a median switching time of 5.1 µs. A ±0.1 window in X therefore needs the end time to about ±0.1 µs, or 2 % of the switching time.
+- **Strategies.** Each picks an end time on a 0.1 µs grid, and the chosen pulse is then simulated:
+  - *open*: the plan-only early model, open loop.
+  - *closed*: the early model watching the current; at each 0.1 µs step it compares ending now with ending one step later. *Closed, I + R1550* also watches the 1550 nm reflectance.
+  - *with history*: the multi-event model (Section 7), given the device's last three events in dataset v2.
+  - *perfectly calibrated*: the design surrogate given the device's true parameters, open loop.
+  - *oracle*: bisection on the simulator.
+  - For full RESET, the end time is the first one predicted below X = 0.03. *Open + 20 %* adds the usual safety margin.
+
+| strategy | within ±0.1 of X* (0.25 / 0.5 / 0.75) | MAE (0.25 / 0.5 / 0.75) | end-time error vs oracle, median abs (µs) | mean bias (µs) |
+|---|---|---|---|---|
+| open, plan only | 5 / 6 / 12 % | 0.32 / 0.39 / 0.38 | 0.7–0.9 | +0.3 to +0.7 |
+| closed, current | 11 / 18 / 21 % | 0.26 / 0.34 / 0.31 | 0.4–0.6 | +0.1 to +0.4 |
+| closed, current + 1550 nm | 13 / 16 / 20 % | 0.26 / 0.33 / 0.32 | 0.4–0.55 | +0.1 to +0.3 |
+| open, with history | 14 / 17 / 24 % | 0.25 / 0.32 / 0.31 | 0.4–0.5 | +0.2 to +0.4 |
+| closed, with history | 17 / 18 / 30 % | 0.25 / 0.33 / 0.27 | 0.4–0.5 | +0.1 to +0.35 |
+| perfectly calibrated (true parameters) | 42 / 43 / 62 % | 0.14 / 0.14 / 0.10 | 0.1 | 0.0 |
+| oracle | 98 / 94 / 96 % | 0.03 / 0.04 / 0.03 | – | – |
+
+| full RESET | success (X ≤ 0.05) | pulse length (µs) | peak T (K) |
+|---|---|---|---|
+| open, plan only | 75 % | 7.1 | 1005 |
+| open + 20 % margin | 93 % | 8.5 | 1045 |
+| closed, current | 83 % | 6.7 | 1000 |
+| closed, current + 1550 nm | 72 % | 6.4 | 990 |
+| open, with history | 92.5 % | 7.0 | 1003 |
+| closed, with history | 92.5 % | 6.9 | 1001 |
+| perfectly calibrated | 77.5 % | 6.1 | 970 |
+| oracle | 100 % | 5.9 | 965 |
+
+No strategy overdrove a device (> 1300 K) at this amplitude.
+
+- **Multilevel by pulse length is physically possible but not reachable with these sensors.** The oracle lands within ±0.1 in 94–98 % of cases.
+  - The surrogate is not the limit. Given the true parameters, it picks the right end time to within one 0.1 µs step (median); its misses come from the steepest devices, where one step is 0.25 in X.
+  - Without the parameters, every strategy is off by 0.4–0.9 µs and is systematically late: it predicts the mean over the unknown material, which smears the threshold. Current, reflectance and history each remove about a third to a half of that error, and stop there. Section 11 shows that the plan-only model's error follows mainly the heater TCR, which the current reveals (Section 6; not checked here for the closed-loop model). The material parameters that set the rest of the melting time are invisible to these sensors.
+- **Full RESET is where prediction pays.** History matches the safety margin's success (92.5 vs 93 %) with a 19 % shorter pulse and 44 K lower peak temperature. The current alone reaches 83 % with a 6.7 µs pulse. The calibrated surrogate's 77.5 % shows that its stop threshold of X = 0.03 is too eager; the threshold should be tuned for the success rate.
+- **What would make multilevel work.** Either a sensor that sees the GSST melt itself (the reflectance here does not localize it; a probe with larger liquid contrast or a transient-thermoreflectance signal might), or a calibration step that measures this device's switching threshold directly (a short threshold sweep, as Aryana did). The alternative is program-and-verify over several pulses, the field's current practice; a learned model would set the first pulse and the increments.
+
+## 9. Trial-and-verify programming (`program_verify.py`)
+
+- **The task.** When one pulse cannot hit a level, the field's practice is to pulse, read and retry.
+  - Each trial here restores the crystalline state (a SET), applies one pulse at the Section 8 amplitude with a chosen end time, and reads the final X.
+  - The loop stops at |X − X*| ≤ 0.1, after 8 trials, or when no grid point is left between a pulse that fell short and one that overshot. That last case is called *stuck*: the transition is steeper than the 0.1 µs grid.
+  - Devices and levels are those of Section 8.
+  - Every strategy starts from the same first pulse (the plan-only model's choice) and keeps to the bracket set by earlier trials.
+- **Strategies.**
+  - *bisect*, model-free: step out by 0.5 µs, doubling each time, until the target is bracketed, then bisect.
+  - *shift*: take the plan-only model's curve X(end time) for this device and shift it in time to fit the readouts so far. The next pulse goes where the shifted curve crosses X*.
+  - *history*: the multi-event model (Section 7), given this device's trials so far as its history, predicts a new curve.
+
+| strategy | hit within 1 trial (0.25 / 0.5 / 0.75) | within 2 | within 4 | within 8 | stuck | trials, median (mean) |
+|---|---|---|---|---|---|---|
+| bisect | 5 / 6 / 12 % | 23 / 16 / 34 % | 51 / 53 / 67 % | 96 / 91 / 95 % | 3–5 % | 4 (4.2) |
+| shift | 5 / 6 / 12 % | 23 / 34 / 33 % | 66 / 68 / 72 % | 94 / 92 / 93 % | 3–6 % | 3 (3.9) |
+| history | 5 / 6 / 12 % | 13 / 23 / 32 % | 42 / 49 / 57 % | 69 / 74 / 78 % | 2–4 % | 5 (5.2) |
+
+The trial columns are over all 360 (device, level) targets; misses count as 9 trials in the median and mean.
+
+- **The learned curve saves about one trial when it is used as a shape with one fitted offset.**
+  - Shift needs a median of 3 trials against 4 for bisection, and puts 66–72 % of targets within 4 trials against 51–67 %.
+  - Within 8 trials both reach 91–96 %.
+  - The remaining misses are devices whose transition is steeper than the grid.
+- **The multi-event model is worse than bisection** (69–78 % within 8 trials).
+  - With its own trials as history, it still predicts the threshold right next to the last pulse that fell short or overshot. 69 % of its steps are one grid point (0.1 µs), against 8 % for bisection, so it searches linearly.
+  - A pulse that already fully amorphized the film barely moves its predicted threshold.
+  - This is Section 7 again: the history encoder learned to read the TCR and the series resistance, not the switching time. In dataset v2 the histories are random pulses on random states, which rarely pin the threshold. Training on trial sequences (same pulse shape, readouts that bracket the threshold) is the obvious fix. The one-parameter shift needs no training.
+- **What the model is worth here.** In this loop the learned surrogate saves about one pulse in four per level. The saving comes from the shape of X(end time), not its position, which the readouts supply.
+
+## 10. Which pulse knob to program with (`pulse_knobs.py`)
+
+- **The question.** Sections 8–9 set the level with the pulse end time at a fixed amplitude. Literature multilevel schemes more often vary the amplitude. This compares five knobs on the same 120 devices, with the simulator only:
+  - *width*: end time on the 0.1 µs grid at 1.15× the nominal 5 µs onset (Sections 8–9).
+  - *amplitude at a fixed width* of 20 µs (quasi-steady), 5, 2 or 0.5 µs, in units of that width's nominal onset, on a 0.25 % grid up to 1.6×.
+  - For each device and knob, bisection finds where X_final crosses 0.85, 0.75, …, 0.05. No device's curve is non-monotone by more than 0.05, except 3–4 of the 120 for the 20 µs and 5 µs amplitudes.
+- **Two numbers decide multilevel programming.**
+  - *Window*: the span of the knob that lands within ±0.1 of X*, relative to the knob value.
+  - *Spread*: how far the hidden parameters move that value from device to device (sd of its logarithm).
+  - Open loop can only work when the window is wider than the spread.
+
+| knob | window, median (X* 0.25 / 0.5 / 0.75) | spread, sd of ln | window / spread | best single setting, hit (cross-validated) | devices that reach X*−0.1 within 1.6× | peak T at full RESET, median |
+|---|---|---|---|---|---|---|
+| width at 1.15× | 4.0 / 4.1 / 6.2 % | 0.17 / 0.14 / 0.12 | 0.24 / 0.29 / 0.52 | 8 / 13 / 26 % | all | 961 K |
+| amplitude, 20 µs | 1.6 / 1.1 / 0.7 % | 0.041 / 0.037 / 0.035 | 0.39 / 0.29 / 0.20 | 17 / 13 / 7 % | all | 929 K |
+| amplitude, 5 µs | 2.2 / 2.2 / 2.9 % | 0.083 / 0.074 / 0.063 | 0.26 / 0.30 / 0.46 | 14 / 12 / 24 % | 98–100 % | 963 K |
+| amplitude, 2 µs | 3.2 / 4.6 / 5.3 % | 0.098 / 0.090 / 0.082 | 0.33 / 0.51 / 0.65 | 10 / 20 / 29 % | 87 / 93 / 98 % | 1013 K |
+| amplitude, 0.5 µs | 5.9 / 7.8 / 10.5 % | 0.099 / 0.091 / 0.091 | 0.60 / 0.85 / 1.15 | 10 / 19 / 32 % | 38 / 54 / 83 % | 1096 K |
+
+The best single setting is chosen on half of the devices and scored on the other half (20 random splits). The window is 0 % (one grid step jumps over the ±0.1 band) for at most 6 % of devices with any knob.
+
+- **No knob makes one-pulse multilevel programming reliable.** The window is narrower than the device-to-device spread everywhere except the 0.5 µs pulse at X* = 0.75. The best fixed setting hits at most a third of devices.
+- **Long pulses: smallest spread, but nearly binary.**
+  - A 20 µs pulse reaches a quasi-steady temperature, which depends on thermal resistances but not on heat capacities or kinetics timing. Its switching amplitude varies by only 3.5–4 % between devices, close to the 4.6 % spread of the melting onset itself.
+  - But the melted region is a *lateral stripe*, fully melted through the film at the heater centre and crystalline at the edges. The temperature profile across the heater is flat, so the stripe grows from nothing to the full width within 1–2 % of amplitude.
+- **Short pulses: a wider window, at a price.**
+  - A 2 µs pulse leaves a vertical gradient: the film melts from the heater side up, leaving a *buried amorphous layer* under a crystalline top. The melt depth grows gradually with amplitude, and the window relative to the spread doubles (0.33–0.65, 0.6–1.15 at 0.5 µs).
+  - The cost is amplitude and heat. At 2 µs the best settings are 1.13–1.41× the onset, full RESET takes a median 1.30×, and 15 % of devices cannot be fully reset within 1.6×. At 0.5 µs two thirds cannot, and the median peak temperature at RESET is 1096 K.
+  - Bisection's estimated trial count (log2 of the population range over the window, plus one) falls from 4.2–5.6 with the width knob to 4.0–4.9 at 2 µs and 2.8–3.5 at 0.5 µs.
+- **The width knob sits in between.** On wide heaters its partial states are vertical, on narrow ones partly lateral (checked on three devices). Its spread is the largest (12–17 %) because the switching time integrates every thermal parameter.
+- **Implication to check optically.** The same mean X can be a lateral stripe or a buried layer, depending on the pulse. A thin-film stack reflects the two differently, so an optical level is not a function of the mean crystalline fraction alone. The 56 % sign agreement between ΔR1550 and ΔX in dataset v2 (Section 1) may partly come from this.
+
+## 11. From a predicted curve to a pulse (`decision_rules.py`, `bayes_program.py`)
+
+- **Decision rules on the plan-only model do not beat a constant.** The windows of Section 10 (width knob, same drive as Section 8) score any choice of end time without new simulations. The scoring reproduces Section 8's open loop exactly (5 / 6 / 12 %).
+
+| rule on the plan-only early model's curve | hit within ±0.1 (0.25 / 0.5 / 0.75) |
+|---|---|
+| end where the predicted mean crosses X* (Section 8) | 5 / 6 / 12 % |
+| highest Gaussian probability of a hit | 7 / 7 / 15 % |
+| crossing of a recalibrated level (cross-validated) | 7 / 10 / 12 % |
+| predicted 50 % crossing plus a fitted offset (cross-validated) | 7 / 8 / 10 % |
+| one end time for every device, no model (cross-validated) | 8 / 12 / 26 % |
+
+- **The cause is the heater TCR, not the decision rule.**
+  - The plan-only model's predicted switching time (X = 0.5) does not correlate with the true one: r = −0.02, error 1.08 µs, against 0.58 µs for a constant.
+  - Its error follows the heater TCR (r = −0.72). Section 8 sets the amplitude from the onset computed with each heater's true TCR, which sets the power droop as the heater heats. A model that does not know the TCR reads that compensation as a stronger or weaker drive.
+  - It is not a learned shortcut on the amplitude: 10 % more power moves the model's switching time by −0.90 µs, against −0.80 µs for the design surrogate.
+  - The design surrogate with the true geometry and TCR and *nominal* material values tracks the true switching time (r = 0.73, error 0.40 µs). With a nominal TCR as well, it fails like the early model (r = 0.00, error 0.91 µs).
+  - A heater TCR is a routine calibration (resistance against stage temperature), and the current reveals it (Section 6). So the fair controller knows it.
+- **The design surrogate as a forward model.** It gets the known parameters, the measured TCR and the observed drive. The series resistance follows from V_max, P_max and R0. The 17 material parameters come from a prior: 96 draws of training devices.
+  - *Plug-in*: material at nominal values.
+  - *Marginal*: the chance of a hit at an end time is the share of draws that land within ±0.1, allowing for the surrogate's own 0.03 error.
+  - *Bayes* (trial and verify): after each readout the draws are reweighted by the likelihood of the readout (σ = 0.05). The next pulse goes where the posterior chance of a hit is highest, inside the bracket.
+  - All trial strategies here start from the marginal model's first pulse. Bisect and shift (now on the plug-in curve) are rerun from it.
+
+| first pulse, hit within ±0.1 (0.25 / 0.5 / 0.75) | TCR measured | TCR unknown (drawn from the prior) |
+|---|---|---|
+| plan-only early model | 5 / 6 / 12 % | 5 / 6 / 12 % |
+| one end time for every device (cross-validated) | 8 / 12 / 26 % | 8 / 12 / 26 % |
+| plug-in surrogate | 22 / 22 / 38 % | 7 / 5 / 14 % |
+| marginal, mean | 23 / 24 / 29 % | 7 / 6 / 13 % |
+| marginal, highest chance of a hit | 20 / 23 / 27 % (it predicts 22 / 24 / 30 %) | 8 / 8 / 12 % |
+| perfectly calibrated (true parameters) | 42 / 43 / 62 % | 42 / 43 / 62 % |
+
+| trial and verify | TCR measured: within 2 / 3 / 4 trials | median (mean) trials | TCR unknown: within 2 / 3 / 4 trials | median (mean) trials |
+|---|---|---|---|---|
+| bisect | 41–45 / 62–72 / 78–85 % | 3 (3.0–3.2) | 18–23 / 37–48 / 55–65 % | 4 (4.0–4.3) |
+| shift, plug-in curve | 57–69 / 79–86 / 91–92 % | 2 (2.5–2.6) | 31–49 / 57–66 / 75–81 % | 3 (3.3–3.7) |
+| bayes | 57–72 / 81–93 / 93–94 % | 2 (2.3–2.6) | 40–50 / 68–80 / 81–90 % | 3, 2 at X* = 0.75 (2.9–3.2) |
+
+Ranges are over the three levels; misses count as 9 trials. With a measured TCR, at most 3–6 % of targets per level are missed, all *stuck*: the ±0.1 band falls between two adjacent 0.1 µs grid points.
+
+- **What this says about how to use a learned model.**
+  - A model trained to map the known inputs straight to the outcome (the early task) averages over everything it was not told, including quantities an experimenter measures anyway. It breaks when the drive rule depends on one of them. A physics-structured surrogate with explicit unknowns can be given the measurement and marginalized over the rest.
+  - Measuring the TCR is worth more than any sensor or history in Sections 8–9. The first pulse hits 3–4× more often than the plan-only model's, and a level takes a median of 2 pulses instead of 3–4.
+  - When a parameter stays unknown, the Bayesian update recovers most of the loss (81–90 % within 4 trials, against 55–65 % for bisection); the one-parameter shift falls behind.
+  - The marginal model's hit chances are calibrated (predicted 22 / 24 / 30 %, actual 20 / 23 / 27 %), so it also says when one pulse is not enough.
+
+## 12. Problems found while running, and their fixes
 
 - **Drive amplitude missing in the design task.** The drive is normalized per event, and the first design runs did not get log V_max and log P_max. They predicted the pulse shape without its height and lost to the linear model (128 K peak-T error). The amplitude is now part of the static input for every task.
 - **Checkpoint selection on the NLL.** Validation NLL exploded as the network grew overconfident on unseen devices, so the selected checkpoint came from step ~4000. Selection now uses the MAE of the predicted mean.
 - **Early task without a dense loss and without X0.** The first early runs trained only the end-of-sequence heads. The gradient had to cross hundreds of zero-input steps, and the network ignored the observations: identical results at every f. These runs also hid the initial map, which for the 58 % unchanged events is the answer. The early task now gets the initial map and the full trace loss, and reports the forecast error after the observation point.
 
-## 8. Caveats and next steps
+## 13. Caveats and next steps
 
 - **One seed, and training not converged.** Validation loss still falls at 20,000 steps; differences below ~10 % between configurations are not resolved.
 - **The simulator is only partly calibrated** (`CALIBRATION.md`).
@@ -187,6 +376,10 @@ R² of the hidden parameters (0 = no better than the mean):
   - Rim growth of GSST has no data and is sampled over three decades.
   - The Nobile thermal transients are 1.4× slow.
   - GSST dn/dT is not modelled; it would add a thermal signal to the in-pulse reflectance and could change Sections 5–6.
-- **Multi-event inference is the obvious next step.** One event cannot identify the thermal and kinetic parameters, but a chain of events on the same device might. That is how devices are characterized in practice (Garud 2024: per-cycle readout). The data already come in chains of six.
-- **Closed-loop programming.** The early-decision model is the piece a controller needs: stop or extend a pulse once the predicted final state is reached. The next experiment is to simulate that loop and compare the programming error with open-loop incremental chains.
+- **Drive amplitudes in dataset v2 are set relative to each device's true melting onset.** The amplitude therefore carries some information about the hidden parameters (the factor is random over 0.6–2.2, so not much). The closed-loop study (Section 8) uses a nominal onset instead.
+- **Calibration pulses.** The history in Section 7 is whatever the chain happened to contain. Designing a few pulses to measure the switching threshold, and testing how much they shorten the closed-loop timing error, is the next experiment.
+- **The early and multi-event models treat the heater TCR as hidden** (Section 11). They should be retrained with the TCR as a known input, and the history model on trial sequences (Section 9), before the closed-loop comparisons of Sections 8–9 are taken as final.
+- **The trial loops ignore readout noise and drift.** Readouts are exact simulated X values; a real loop reads reflectance (U-shaped in X, Section 1) with noise, and each SET–RESET cycle may change the device.
+- **Optical levels.** Section 10 found that partial states of equal mean X differ in shape (lateral stripe or buried layer). Whether a target *reflectance* is reachable and stable across knobs is untested.
+- **Windows assume X falls monotonically with the knob** (true for all but 3–4 devices per amplitude knob) and are resolved only to the 0.1 µs or 0.25 % grid.
 - **Temperature intervals** need recalibration (66–69 % coverage at the 90 % level).

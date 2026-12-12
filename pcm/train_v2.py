@@ -6,10 +6,11 @@ Tasks (--task)
            time-above-Tm maps, final scalars (X mean, melted and amorphous fractions, peak GSST and
            heater temperatures), an overdrive-risk flag, and the traces (auxiliary).
   early    Early decision from in-pulse signals. Known: the device design (geometry, sheet
-           resistance), the planned drive, reflectance before the pulse. Hidden: initial map and
-           material parameters. Observed: the --obs channels up to a fraction f of the drive span
-           (f random in training). Predicts the final scalars with an uncertainty, and the risk.
-           Scored at f = 0, 0.25, 0.5, 0.75, 1.
+           resistance), the initial phase map, the planned drive, reflectance before the pulse.
+           Hidden: the material parameters. Observed: the --obs channels up to a fraction f of the
+           drive span (f random in training). Predicts the final map (anchored head), the final
+           scalars with an uncertainty, the risk and the traces (the part after the observation
+           point is the forecast). Scored at f = 0, 0.25, 0.5, 0.75, 1.
   observe  Observability: as early, but the whole 50 us window is observed. Also predicts the hidden
            initial and final maps and the hidden material parameters (inversion). Compare --obs sets.
 

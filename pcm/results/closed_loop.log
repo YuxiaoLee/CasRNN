@@ -1,0 +1,32 @@
+decisions: ['closed', 'closed_IR', 'closed_hist', 'open', 'open+20%', 'open_hist', 'open_true']  (750 s)
+outcomes (1174 s)
+  open         X* 0.00  n 120  success 0.750  mean_Xf 0.110  width_us 7.129  peak_T 1004.558  overdrive 0.000
+  open         X* 0.25  n 120  mae 0.319  within_0p1 0.050  median_err 0.250  overdrive 0.000
+  open         X* 0.50  n 120  mae 0.389  within_0p1 0.058  median_err 0.497  overdrive 0.000
+  open         X* 0.75  n 120  mae 0.384  within_0p1 0.117  median_err 0.250  overdrive 0.000
+  open+20%     X* 0.00  n 120  success 0.933  mean_Xf 0.015  width_us 8.535  peak_T 1045.133  overdrive 0.000
+  closed       X* 0.00  n 120  success 0.833  mean_Xf 0.066  width_us 6.717  peak_T 999.546  overdrive 0.000
+  closed       X* 0.25  n 120  mae 0.258  within_0p1 0.108  median_err 0.250  overdrive 0.000
+  closed       X* 0.50  n 120  mae 0.339  within_0p1 0.175  median_err 0.417  overdrive 0.000
+  closed       X* 0.75  n 120  mae 0.310  within_0p1 0.208  median_err 0.248  overdrive 0.000
+  closed_IR    X* 0.00  n 120  success 0.717  mean_Xf 0.086  width_us 6.433  peak_T 989.773  overdrive 0.000
+  closed_IR    X* 0.25  n 120  mae 0.259  within_0p1 0.133  median_err 0.250  overdrive 0.000
+  closed_IR    X* 0.50  n 120  mae 0.328  within_0p1 0.158  median_err 0.368  overdrive 0.000
+  closed_IR    X* 0.75  n 120  mae 0.315  within_0p1 0.200  median_err 0.250  overdrive 0.000
+  open_true    X* 0.00  n 120  success 0.775  mean_Xf 0.035  width_us 6.057  peak_T 970.293  overdrive 0.000
+  open_true    X* 0.25  n 120  mae 0.143  within_0p1 0.417  median_err 0.133  overdrive 0.000
+  open_true    X* 0.50  n 120  mae 0.144  within_0p1 0.433  median_err 0.118  overdrive 0.000
+  open_true    X* 0.75  n 120  mae 0.103  within_0p1 0.617  median_err 0.073  overdrive 0.000
+  open_hist    X* 0.00  n 120  success 0.925  mean_Xf 0.031  width_us 7.030  peak_T 1003.306  overdrive 0.000
+  open_hist    X* 0.25  n 120  mae 0.245  within_0p1 0.142  median_err 0.250  overdrive 0.000
+  open_hist    X* 0.50  n 120  mae 0.322  within_0p1 0.167  median_err 0.350  overdrive 0.000
+  open_hist    X* 0.75  n 120  mae 0.306  within_0p1 0.242  median_err 0.249  overdrive 0.000
+  closed_hist  X* 0.00  n 120  success 0.925  mean_Xf 0.025  width_us 6.908  peak_T 1001.113  overdrive 0.000
+  closed_hist  X* 0.25  n 120  mae 0.249  within_0p1 0.167  median_err 0.250  overdrive 0.000
+  closed_hist  X* 0.50  n 120  mae 0.329  within_0p1 0.183  median_err 0.400  overdrive 0.000
+  closed_hist  X* 0.75  n 120  mae 0.273  within_0p1 0.300  median_err 0.248  overdrive 0.000
+  oracle       X* 0.00  n 120  success 1.000  mean_Xf 0.024  width_us 5.936  peak_T 965.024  overdrive 0.000
+  oracle       X* 0.25  n 120  mae 0.031  within_0p1 0.975  median_err 0.020  overdrive 0.000
+  oracle       X* 0.50  n 120  mae 0.035  within_0p1 0.942  median_err 0.020  overdrive 0.000
+  oracle       X* 0.75  n 120  mae 0.025  within_0p1 0.958  median_err 0.015  overdrive 0.000
+exit 0
