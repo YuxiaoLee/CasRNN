@@ -362,13 +362,85 @@ Ranges are over the three levels; misses count as 9 trials. With a measured TCR,
   - When a parameter stays unknown, the Bayesian update recovers most of the loss (81–90 % within 4 trials, against 55–65 % for bisection); the one-parameter shift falls behind.
   - The marginal model's hit chances are calibrated (predicted 22 / 24 / 30 %, actual 20 / 23 / 27 %), so it also says when one pulse is not enough.
 
-## 12. Problems found while running, and their fixes
+## 12. Retraining with the heater electrics known (`--known_elec`)
+
+- **The change.** The heater TCR and the series resistance move from the hidden to the known inputs of the early-decision and multi-event models (`train_v2.py --known_elec`, `train_chain.py --known_elec`). The design task already had them. The other 17 parameters (GSST thermal, melting, kinetic and optical, plus the SiN heat capacity) stay hidden.
+- **Runs.** Seed 0, 20,000 steps, the same settings as Sections 5 and 7: checkpoints `*_elec_s0.pt`. Programming reruns: `decision_rules.py --elec`, `program_verify.py --elec`.
+
+Early models on the full test set, MAE of the GSST peak temperature (K) and final X (observing up to f of the pulse):
+
+| model | peak T, f = 0 | f = 0.25 | f = 0.5 | final X, f = 0 | f = 0.5 | final X, switched events |
+|---|---|---|---|---|---|---|
+| plan only, TCR hidden | 45.0 | | | 0.050 | | 0.081 |
+| plan only, **TCR known** | **22.5** | | | **0.028** | | **0.054** |
+| current, TCR hidden | 42.2 | 32.3 | 31.1 | 0.046 | 0.036 | 0.063 (f = 0.5) |
+| current, TCR known | 22.4 | 22.4 | 22.4 | 0.029 | 0.029 | 0.055 |
+| current + 1550 nm, TCR hidden | 42.2 | 30.8 | 29.9 | 0.045 | 0.036 | 0.062 (f = 0.5) |
+| current + 1550 nm, TCR known | 22.7 | 22.7 | 22.6 | 0.030 | 0.029 | 0.055 |
+| design, every parameter known | 8.1 | | | 0.011 | | |
+
+- **Knowing the TCR halves the plan-only error** (45 → 22.5 K, 0.050 → 0.028). The 90 % intervals of final X still cover 90–91 %. The AUROC for flagging an overheating risk rises from 0.972 to 0.993.
+- **Once the TCR is known, the sensors add nothing.** Watching the current or the 1550 nm reflectance changes the error by less than 0.3 K at every f. The current's whole contribution in Sections 5–6 was the heater's TCR.
+
+Multi-event model, test targets with at least three earlier events (seed 0; Section 7's subset):
+
+| context | peak T (K), TCR hidden | TCR known | final X, TCR hidden | TCR known |
+|---|---|---|---|---|
+| no history (k = 0) | 43.5 | 23.1 | 0.048 | 0.030 |
+| k = 1 | 31.9 | 22.8 | 0.037 | 0.030 |
+| k = 3 | 30.9 | 22.4 | 0.035 | 0.029 |
+
+- **History adds almost nothing once the TCR is known** (23.1 → 22.4 K with three events). Its value in Section 7 was likewise the TCR and the series resistance.
+- **The material is still unidentified.** At k = 5, no hidden parameter reaches R² 0.2. The 22 K left against the design model's 8 K is the 17 material parameters. Neither one event's traces nor its history reveal them.
+
+**Programming with the retrained plan-only model** (same 120 devices and drive as Sections 8–11):
+
+| first pulse, hit within ±0.1 (0.25 / 0.5 / 0.75) | TCR hidden | TCR known |
+|---|---|---|
+| end where the predicted mean crosses X* | 5 / 6 / 12 % | 18 / 21 / 23 % |
+| highest Gaussian probability of a hit | 7 / 7 / 15 % | 12 / 15 / 30 % |
+| crossing of a recalibrated level (cross-validated) | 7 / 10 / 12 % | 14 / 17 / 23 % |
+| predicted 50 % crossing plus a fitted offset (cross-validated) | 7 / 8 / 10 % | 12 / 16 / 20 % |
+| one end time for every device (cross-validated) | 8 / 12 / 26 % | 8 / 12 / 26 % |
+| design surrogate, marginal mean (Section 11) | 7 / 6 / 13 % | 23 / 24 / 29 % |
+
+| trial and verify (misses count as 9) | within 1 / 2 / 3 / 4 / 8 trials, all levels | median (mean) trials |
+|---|---|---|
+| bisect, early model TCR hidden (Section 9) | 7 / 24 / 44 / 57 / 94 % | 4 (4.2) |
+| shift, early model TCR hidden (Section 9) | 7 / 30 / 51 / 69 / 93 % | 3 (3.9) |
+| bisect, early model TCR known | 21 / 45 / 61 / 78 / 96 % | 3 (3.2) |
+| shift, early model TCR known | 21 / 50 / 70 / 85 / 96 % | 3 (3.0) |
+| history, multi-event model TCR known | 21 / 41 / 53 / 64 / 86 % | 3 (4.0) |
+| bayes, design surrogate, TCR from the prior (Section 11) | 9 / 44 / 74 / 86 / 96 % | 3 (3.1) |
+| shift, design plug-in curve, TCR known (Section 11) | 23 / 64 / 84 / 91 / 96 % | 2 (2.6) |
+| bayes, design surrogate, TCR known (Section 11) | 23 / 66 / 87 / 94 / 96 % | 2 (2.5) |
+
+- **The amortized model's first pulse now matches the Bayesian marginal** (18–23 % vs 23–29 %), and its switching time tracks the truth (X = 0.5 crossing: r = 0.68, error 0.48 µs; plug-in surrogate r = 0.73, 0.40 µs; previously r = −0.02, 1.08 µs).
+- **In the loop it still trails the physics surrogate by about half a pulse.** Shift on its curve needs a mean 3.0 trials against 2.6 on the plug-in curve. It uses fewer pulses than the plug-in on 22 % of targets and more on 45 % (paired, same devices). It does about as well as the Bayesian controller that does *not* know the TCR.
+- **The cause is the curve's slope, not its position.** Against the simulated crossings (`pulse_knobs.py`), the true X(end time) falls from 0.85 to 0.15 within a median 0.85 µs:
+
+| curve | X = 0.5 crossing, r / MAE (µs) | 0.85→0.15 span, predicted / true (median, IQR) | error left after the best constant shift (µs) |
+|---|---|---|---|
+| early model, TCR hidden | −0.02 / 1.08 | 1.83 (1.24–2.72) | 0.25 |
+| early model, TCR known | 0.68 / 0.48 | 1.56 (1.14–2.04) | 0.14 |
+| design plug-in, TCR known | 0.73 / 0.40 | 1.00 (0.88–1.33) | 0.08 |
+| design, true parameters | 0.97 / 0.15 | 1.00 (0.94–1.29) | 0.07 |
+
+  - The early model predicts the *mean* X over the material it cannot see. Averaging steps with different offsets gives a ramp 1.5–1.8× too shallow. Shift fixes the offset from the readouts but keeps the shallow ramp, so its next pulse lands short of a steep device's threshold.
+  - The design surrogate at one material point gives a curve one real device could have, with the right steepness. The readouts then only need to move it.
+- **The history model still searches linearly.** 84 % of its steps are one grid point (69 % before), against 14 % for bisection. It was trained on random pulse histories, not on trials that bracket a threshold.
+- **Conclusions.**
+  - Measure the TCR. It is worth more than every sensor and history tested, for the amortized model as for the physics surrogate.
+  - With the TCR known, what is left is the GSST material. No electrical or 1550 nm signal in this device reveals it, so a model can only average over it (amortized) or carry it as an explicit unknown that readouts update (Bayes).
+  - For control, a learned model should output curves one device could have: samples, or a curve with a separate offset and steepness, rather than a mean. That is the change that would let an amortized model match the Bayesian loop.
+
+## 13. Problems found while running, and their fixes
 
 - **Drive amplitude missing in the design task.** The drive is normalized per event, and the first design runs did not get log V_max and log P_max. They predicted the pulse shape without its height and lost to the linear model (128 K peak-T error). The amplitude is now part of the static input for every task.
 - **Checkpoint selection on the NLL.** Validation NLL exploded as the network grew overconfident on unseen devices, so the selected checkpoint came from step ~4000. Selection now uses the MAE of the predicted mean.
 - **Early task without a dense loss and without X0.** The first early runs trained only the end-of-sequence heads. The gradient had to cross hundreds of zero-input steps, and the network ignored the observations: identical results at every f. These runs also hid the initial map, which for the 58 % unchanged events is the answer. The early task now gets the initial map and the full trace loss, and reports the forecast error after the observation point.
 
-## 13. Caveats and next steps
+## 14. Caveats and next steps
 
 - **One seed, and training not converged.** Validation loss still falls at 20,000 steps; differences below ~10 % between configurations are not resolved.
 - **The simulator is only partly calibrated** (`CALIBRATION.md`).
@@ -378,7 +450,9 @@ Ranges are over the three levels; misses count as 9 trials. With a measured TCR,
   - GSST dn/dT is not modelled; it would add a thermal signal to the in-pulse reflectance and could change Sections 5–6.
 - **Drive amplitudes in dataset v2 are set relative to each device's true melting onset.** The amplitude therefore carries some information about the hidden parameters (the factor is random over 0.6–2.2, so not much). The closed-loop study (Section 8) uses a nominal onset instead.
 - **Calibration pulses.** The history in Section 7 is whatever the chain happened to contain. Designing a few pulses to measure the switching threshold, and testing how much they shorten the closed-loop timing error, is the next experiment.
-- **The early and multi-event models treat the heater TCR as hidden** (Section 11). They should be retrained with the TCR as a known input, and the history model on trial sequences (Section 9), before the closed-loop comparisons of Sections 8–9 are taken as final.
+- **Sections 5–9 treat the heater TCR as hidden.** Section 12 retrains the early and multi-event models with it known. Sections 8–9's closed-loop numbers are the TCR-hidden case. Still to do:
+  - train the history model on trial sequences (Section 9);
+  - have the amortized model output single-device curves (samples, or an offset and a steepness) instead of a mean (Section 12).
 - **The trial loops ignore readout noise and drift.** Readouts are exact simulated X values; a real loop reads reflectance (U-shaped in X, Section 1) with noise, and each SET–RESET cycle may change the device.
 - **Optical levels.** Section 10 found that partial states of equal mean X differ in shape (lateral stripe or buried layer). Whether a target *reflectance* is reachable and stable across knobs is untested.
 - **Windows assume X falls monotonically with the knob** (true for all but 3–4 devices per amplitude knob) and are resolved only to the 0.1 µs or 0.25 % grid.

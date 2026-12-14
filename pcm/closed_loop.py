@@ -147,10 +147,10 @@ class Plans:
     form train_v2.make_inputs expects. Built from the long-pulse simulation (train_v2.V2Data) with the
     normalization of the training split of dataset v2."""
 
-    def __init__(self, V, path, device):
+    def __init__(self, V, path, device, known=None):
         import torch
         self.torch = torch
-        Dl = V.V2Data(path, dev=device)
+        Dl = V.V2Data(path, dev=device, known=known)
         D0 = V.V2Data(DATA_V2, dev="cpu")
         tr = D0.idx["train"]
         mu, sd = D0.tparams[tr].mean(0), D0.tparams[tr].std(0) + 1e-9

@@ -16,6 +16,9 @@ Tasks (--task)
 
 Observation channels (--obs, comma separated): I (heater current), R1550 (1550 nm reflectance),
 Rband (reflectance averaged over the 0.6-1.7 um camera band).
+--known_elec moves the heater TCR and the series resistance from the hidden to the known inputs of
+early and observe: both are measurable electrically before any switching pulse (RESULTS_v2.md, Section 8:
+without them the plan-only model's error follows the TCR). Checkpoints get the suffix _elec.
 Map heads (--head, design task): anchored (default; X_f = (1-m)(X0 + (1-X0) c) + m r with per-cell
 melt m, crystallization c and regrowth r, so an untouched cell keeps X0 exactly) or free (logits
 around X0 as in v1).
@@ -40,6 +43,15 @@ DATA = os.path.join(HERE, "data", "v2", "pcm_switch_v2.npz")
 RESULTS = os.path.join(HERE, "results")
 T0, RISK_T = 297.15, 1300.0
 KNOWN = ["W", "L_heater", "t_box", "t_si", "t_ox", "t_pcm", "t_alox", "t_sin", "pcm_frac", "R_sheet"]
+ELEC = ["tcr", "r_series"]      # heater TCR and series resistance: measurable on the bench, no switching needed
+
+
+def known_names(elec=False):
+    return KNOWN + (ELEC if elec else [])
+
+
+def ck_suffix(elec=False):
+    return "_elec" if elec else ""
 LOG_PARAMS = {"W", "L_heater", "t_pcm", "k_liq", "G_tbc_pcm", "tau_nose", "tau_low", "u_max"}
 TRACE_NAMES = ["T_heater", "T_heater_max", "T_pcm_max", "X_mean", "liq_frac", "R_1550", "R_band", "I_norm",
                "P_diss_norm"]
@@ -50,7 +62,8 @@ F_EVAL = (0.0, 0.25, 0.5, 0.75, 1.0)
 
 # ----------------------------------------------------------------------------- data
 class V2Data:
-    def __init__(self, path, dev="cuda"):
+    def __init__(self, path, dev="cuda", known=None):
+        known = KNOWN if known is None else known
         d = np.load(path)
         meta = json.loads(str(d["meta"]))
         ch, names = meta["channels"], meta["dev_names"]
@@ -71,8 +84,8 @@ class V2Data:
         # static parameters: log where log-sampled, z-scored later on the training split
         tp = np.stack([np.log(P(n)) if n in LOG_PARAMS else P(n) for n in names], -1)
         self.params_raw = p
-        self.known_cols = [names.index(n) for n in KNOWN]
-        self.hidden_cols = [i for i, n in enumerate(names) if n not in KNOWN]
+        self.known_cols = [names.index(n) for n in known]
+        self.hidden_cols = [i for i, n in enumerate(names) if n not in known]
         self.tparams = tp
         self.extra = np.stack([np.log(Vmax), np.log(Pmax), d["R0"], d["R0_band"]], -1)
         self.X0 = d["X0"].reshape(len(tr), -1).astype(np.float32)
@@ -332,7 +345,7 @@ def future_metrics(D, idx, o, f, prefix):
 def train(args):
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
-    D = V2Data(args.data)
+    D = V2Data(args.data, known=known_names(args.known_elec))
     tr, va, te = D.idx["train"], D.idx["val"], D.idx["test"]
     va_all = va
     id_m = ood_m = None
@@ -382,7 +395,8 @@ def train(args):
                   + " ".join(f"{k_} {t_:.4f}" for k_, t_ in terms.items()) + f")  ({time.time() - t0:.0f} s)", flush=True)
     model.load_state_dict(best_state)
     res = dict(task=args.task, obs=args.obs, head=args.head, ood=args.ood, n_train=len(tr), steps=args.steps,
-               seed=args.seed, tag=args.tag, data=os.path.relpath(args.data, HERE), train_s=time.time() - t0,
+               seed=args.seed, tag=args.tag, known_elec=args.known_elec, data=os.path.relpath(args.data, HERE),
+               train_s=time.time() - t0,
                params=sum(p.numel() for p in model.parameters()))
     parts = [("", te)]
     if args.ood != "none":
@@ -411,7 +425,7 @@ def train(args):
         fh.write(json.dumps(res) + "\n")
     if args.save:
         os.makedirs(os.path.join(HERE, "checkpoints"), exist_ok=True)
-        name = f"v2_{args.task}_{args.obs.replace(',', '+') or 'none'}_{args.head}_{args.ood}_s{args.seed}"
+        name = f"v2_{args.task}_{args.obs.replace(',', '+') or 'none'}_{args.head}_{args.ood}{ck_suffix(args.known_elec)}_s{args.seed}"
         torch.save(best_state, os.path.join(HERE, "checkpoints", name + ".pt"))
     return res
 
@@ -436,7 +450,10 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tag", default="")
     ap.add_argument("--save", action="store_true")
+    ap.add_argument("--known_elec", action="store_true", help="heater TCR and series resistance known")
     args = ap.parse_args()
+    if args.task == "design" and args.known_elec:
+        ap.error("the design task already knows every parameter")
     if args.obs is None:
         args.obs = {"design": "", "early": "I", "observe": "I,R1550"}[args.task]
     args.obs_list = [o for o in args.obs.split(",") if o]

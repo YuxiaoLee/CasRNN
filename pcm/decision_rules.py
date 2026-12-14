@@ -11,7 +11,10 @@ level, so any rule can be scored offline. Rules on the plan-only early model's o
   constant   one end time for every device, fitted on the other half (no model)
 Fitted rules use 20 random 2-fold splits of the devices.
 
-Usage: python -u decision_rules.py [--devices 120]   (after closed_loop.py and pulse_knobs.py)
+--elec: the plan-only model that also knows the heater TCR and series resistance
+(train_v2.py --known_elec); writes results/decision_rules_elec.json.
+
+Usage: python -u decision_rules.py [--devices 120] [--elec]   (after closed_loop.py and pulse_knobs.py)
 Writes results/decision_rules.json.
 """
 from __future__ import annotations
@@ -30,13 +33,14 @@ HERE = CL.HERE
 LEVELS, TOL, NW = (0.25, 0.5, 0.75), 0.1, len(CL.W_GRID)
 
 
-def predict(n):
+def predict(n, elec=False):
     import torch
     import train_v2 as V
-    plans = CL.Plans(V, os.path.join(CL.OUT, f"long_{n}.npz"), "cuda")
+    plans = CL.Plans(V, os.path.join(CL.OUT, f"long_{n}.npz"), "cuda", known=V.known_names(elec))
     a = SimpleNamespace(task="early", obs="", obs_list=[], head="anchored")
     m = V.GRUNet(V.n_inputs(a), V.static_dim(plans.Dl, a), True, "anchored", 0).cuda()
-    m.load_state_dict(torch.load(os.path.join(HERE, "checkpoints", "v2_early_none_anchored_none_s0.pt")))
+    m.load_state_dict(torch.load(os.path.join(HERE, "checkpoints",
+                                              f"v2_early_none_anchored_none{V.ck_suffix(elec)}_s0.pt")))
     m.eval()
     dev_i, end_i = np.repeat(np.arange(n), NW), np.tile(np.arange(NW), n)
     n_obs = np.floor(plans.Dl.t_s[dev_i] / plans.dt + 1e-6).astype(int)
@@ -61,6 +65,7 @@ def crossing(curve, q):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--devices", type=int, default=120)
+    ap.add_argument("--elec", action="store_true", help="plan-only model with TCR and series resistance known")
     args = ap.parse_args()
     n = args.devices
     pk = json.load(open(os.path.join(HERE, "results", "pulse_knobs.json")))
@@ -68,7 +73,7 @@ def main():
     win = {X: (np.array([pk["per_device"][f"{d}_width"]["cross"][str(round(X + TOL, 2))] for d in range(n)]),
                np.array([pk["per_device"][f"{d}_width"]["cross"][str(round(X - TOL, 2))] for d in range(n)]))
            for X in LEVELS}
-    mu, sd = predict(n)
+    mu, sd = predict(n, args.elec)
     rng = np.random.default_rng(0)
     splits = []
     for _ in range(20):
@@ -110,7 +115,8 @@ def main():
     for row in rows:
         print(f"X* {row['level']:.2f}: fitted {row['median_choice']}, median end-time bias vs window centre (us) "
               f"{row['end_time_bias_us']}")
-    json.dump(dict(devices=n, rows=rows), open(os.path.join(HERE, "results", "decision_rules.json"), "w"), indent=1)
+    out = "decision_rules_elec.json" if args.elec else "decision_rules.json"
+    json.dump(dict(devices=n, elec=args.elec, rows=rows), open(os.path.join(HERE, "results", out), "w"), indent=1)
 
 
 if __name__ == "__main__":

@@ -13,7 +13,10 @@ pulse (the plan-only early model's choice) and keeps that bracket:
   hist     the multi-event model (train_chain.py) given the trials so far as device history.
 Devices, amplitudes and long-pulse inputs are those of closed_loop.py (run it first).
 
-Usage: taskset -c 0-7,12-31 python -u program_verify.py [--devices 120] [--workers 22]
+--elec: the plan-only and multi-event models that also know the heater TCR and series resistance
+(train_v2.py / train_chain.py --known_elec); writes results/program_verify_elec.json.
+
+Usage: taskset -c 0-7,12-31 python -u program_verify.py [--devices 120] [--workers 22] [--elec]
 Writes results/program_verify.json.
 """
 from __future__ import annotations
@@ -83,26 +86,28 @@ class HistModel:
     """The multi-event model, with trials as context. The device embedding is computed once per
     (device, level) and reused for every candidate end time."""
 
-    def __init__(self, V, plans, device):
+    def __init__(self, V, plans, device, elec=False):
         import torch
         import train_chain as TC
         self.torch, self.V, self.TC, self.plans, self.device = torch, V, TC, plans, device
+        self.known = V.known_names(elec)
         self.a = SimpleNamespace(task="early", obs="I", obs_list=["I"], head="anchored")
-        D0 = V.V2Data(CL.DATA_V2, dev="cpu")
+        D0 = V.V2Data(CL.DATA_V2, dev="cpu", known=self.known)
         tr = D0.idx["train"]
         self.stats = (D0.tparams[tr].mean(0), D0.tparams[tr].std(0) + 1e-9,
                       D0.extra[tr].mean(0), D0.extra[tr].std(0) + 1e-9)
         n_ctx = len(D0.known_cols) + D0.extra.shape[1] + 64
         self.m = TC.ChainNet(n_ctx, V.static_dim(plans.Dl, self.a), len(D0.hidden_cols)).to(device)
-        self.m.load_state_dict(torch.load(os.path.join(HERE, "checkpoints", "chain_xf_s0.pt"), map_location=device))
+        self.m.load_state_dict(torch.load(os.path.join(HERE, "checkpoints", f"chain_xf{V.ck_suffix(elec)}_s0.pt"),
+                                          map_location=device))
         self.m.eval()
 
     def context(self, recs):
         """(seq (N, T, 5), static (N, 78)) for simulated records, as train_chain.ChainData builds them."""
         V, torch = self.V, self.torch
-        path = os.path.join(CL.OUT, "pv_ctx.npz")
+        path = os.path.join(CL.OUT, "pv_ctx_elec.npz" if self.known != self.V.KNOWN else "pv_ctx.npz")
         CL.save_records(recs, path)
-        D = V.V2Data(path, dev="cpu")
+        D = V.V2Data(path, dev="cpu", known=self.known)
         mp, sp, me, se = self.stats
         params = ((D.tparams - mp) / sp).astype(np.float32)
         extra = ((D.extra - me) / se).astype(np.float32)
@@ -149,18 +154,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--devices", type=int, default=120)
     ap.add_argument("--workers", type=int, default=22)
+    ap.add_argument("--elec", action="store_true", help="models that know the TCR and series resistance")
     args = ap.parse_args()
     n, t0 = args.devices, time.time()
     devs = CL.test_devices(n)
     info = json.load(open(os.path.join(CL.OUT, f"long_{n}.json")))
-    plans = CL.Plans(V, os.path.join(CL.OUT, f"long_{n}.npz"), "cuda")
+    plans = CL.Plans(V, os.path.join(CL.OUT, f"long_{n}.npz"), "cuda", known=V.known_names(args.elec))
     a_plan = SimpleNamespace(task="early", obs="", obs_list=[], head="anchored")
     m = V.GRUNet(V.n_inputs(a_plan), V.static_dim(plans.Dl, a_plan), True, "anchored", 0).cuda()
-    m.load_state_dict(torch.load(os.path.join(HERE, "checkpoints", "v2_early_none_anchored_none_s0.pt")))
+    m.load_state_dict(torch.load(os.path.join(HERE, "checkpoints",
+                                              f"v2_early_none_anchored_none{V.ck_suffix(args.elec)}_s0.pt")))
     dev_all, end_all = np.repeat(np.arange(n), NW), np.tile(np.arange(NW), n)
     n_obs = np.floor(plans.Dl.t_s[dev_all] / plans.dt + 1e-6).astype(int)
     x_open = CL.predict_plans(m, V, plans, dev_all, end_all, n_obs, a_plan)[0].reshape(n, NW)
-    hist = HistModel(V, plans, "cuda")
+    hist = HistModel(V, plans, "cuda", args.elec)
     cache = {}
     trials = {(d, X, s): [] for d in range(n) for X in LEVELS for s in STRATS}
     state = {key: "active" for key in trials}
@@ -214,10 +221,11 @@ def main():
     for r in rows:
         print(f"{r['strategy']:8s} {r['level']:.2f}   " + "  ".join(f"{r[f'hit_within_{j}']:.2f}" for j in (1, 2, 3, 4, 6, 8))
               + f"   {r['mean_trials_hit'] or float('nan'):.2f}      {r['stuck']:.2f}")
-    json.dump(dict(devices=n, tol=TOL, max_trials=MAX_TRIALS, rows=rows,
+    json.dump(dict(devices=n, tol=TOL, max_trials=MAX_TRIALS, elec=args.elec, rows=rows,
                    trials={f"{d}_{X}_{s}": dict(state=state[(d, X, s)], trials=trials[(d, X, s)])
                            for d, X, s in trials}),
-              open(os.path.join(HERE, "results", "program_verify.json"), "w"), indent=1)
+              open(os.path.join(HERE, "results", "program_verify_elec.json" if args.elec else "program_verify.json"),
+                   "w"), indent=1)
 
 
 if __name__ == "__main__":

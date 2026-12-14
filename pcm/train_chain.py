@@ -11,7 +11,10 @@ A set encoder turns them into a device embedding, which
 Only earlier events are used: a later event starts from (a SET-modified copy of) the target's final
 state, so it would leak the answer.
 
-Usage: taskset -c 0-7,12-31 python -u train_chain.py [--steps 20000] [--no_xf] [--save]
+--known_elec: heater TCR and series resistance known for every event (train_v2.py --known_elec);
+checkpoints get the suffix _elec and the single-event references are the _elec models.
+
+Usage: taskset -c 0-7,12-31 python -u train_chain.py [--steps 20000] [--no_xf] [--known_elec] [--save]
 Results are appended to results/runs_chain.jsonl.
 """
 from __future__ import annotations
@@ -39,8 +42,8 @@ F_EVAL = (0.0, 0.5)
 class ChainData:
     """V2Data plus the chain structure: ev[c, j] is the dataset index of event j of chain c."""
 
-    def __init__(self, path):
-        self.D = D = V.V2Data(path)
+    def __init__(self, path, known=None):
+        self.D = D = V.V2Data(path, known=known)
         ev_no = np.load(path)["event"]
         chains = np.unique(D.chain)
         self.ev = np.full((chains.max() + 1, ev_no.max() + 1), -1)
@@ -139,7 +142,7 @@ def r2(pred, true):
 
 def train(args):
     torch.manual_seed(args.seed)
-    C = ChainData(args.data)
+    C = ChainData(args.data, known=V.known_names(args.known_elec))
     D = C.D
     tr, va, te = D.idx["train"], D.idx["val"], D.idx["test"]
     C.finalize(tr)
@@ -182,7 +185,7 @@ def train(args):
                   + " ".join(f"{k_} {t_:.4f}" for k_, t_ in terms.items()) + f")  ({time.time() - t0:.0f} s)",
                   flush=True)
     model.load_state_dict(best_state)
-    res = dict(no_xf=args.no_xf, n_train=len(tr), steps=args.steps, seed=args.seed, tag=args.tag,
+    res = dict(no_xf=args.no_xf, known_elec=args.known_elec, n_train=len(tr), steps=args.steps, seed=args.seed, tag=args.tag,
                train_s=time.time() - t0, params=sum(p.numel() for p in model.parameters()))
     res.update(evaluate(model, C, te, args))
     os.makedirs(V.RESULTS, exist_ok=True)
@@ -191,7 +194,7 @@ def train(args):
     if args.save:
         os.makedirs(os.path.join(HERE, "checkpoints"), exist_ok=True)
         torch.save(best_state, os.path.join(HERE, "checkpoints",
-                                            f"chain_{'noxf' if args.no_xf else 'xf'}_s{args.seed}.pt"))
+                                            f"chain_{'noxf' if args.no_xf else 'xf'}{V.ck_suffix(args.known_elec)}_s{args.seed}.pt"))
     return res
 
 
@@ -223,7 +226,8 @@ def references(C, t3, args):
     D = C.D
     res = {}
     for name, task, obs in (("early_I", "early", "I"), ("design", "design", "")):
-        ck = os.path.join(HERE, "checkpoints", f"v2_{task}_{obs or 'none'}_anchored_none_s0.pt")
+        sfx = V.ck_suffix(args.known_elec) if task == "early" else ""      # design knows everything anyway
+        ck = os.path.join(HERE, "checkpoints", f"v2_{task}_{obs or 'none'}_anchored_none{sfx}_s0.pt")
         if not os.path.exists(ck):
             continue
         a = SimpleNamespace(task=task, obs=obs, obs_list=[o for o in obs.split(",") if o], head="anchored")
@@ -245,6 +249,7 @@ def main():
     ap.add_argument("--eval_every", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--no_xf", action="store_true", help="hide the context events' final maps")
+    ap.add_argument("--known_elec", action="store_true", help="heater TCR and series resistance known")
     ap.add_argument("--tag", default="")
     ap.add_argument("--save", action="store_true")
     args = ap.parse_args()
