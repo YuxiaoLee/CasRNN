@@ -46,8 +46,8 @@ def predict(n, elec=False):
     n_obs = np.floor(plans.Dl.t_s[dev_i] / plans.dt + 1e-6).astype(int)
     mu, sd = [], []
     with torch.no_grad():
-        for s in range(0, len(dev_i), 512):
-            sl = slice(s, s + 512)
+        for s in range(0, len(dev_i), 128):        # small batches: the GPU is shared
+            sl = slice(s, s + 128)
             f = plans.build(dev_i[sl], end_i[sl], n_obs[sl])
             x, st, X0 = V.make_inputs(plans, torch.arange(len(f), device=f.device), a, f)
             o = m(x, st, X0)

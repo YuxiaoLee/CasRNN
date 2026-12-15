@@ -17,8 +17,14 @@ The series resistance follows from the observed V_max, P_max and R0, so every dr
 Open-loop rules are scored on the windows pulse_knobs.py found. The trial loop simulates each pulse,
 with the stopping rules of program_verify.py; bisect and shift are rerun from the same first pulse.
 
+--latent <checkpoint stem> replaces the design surrogate by a train_latent.py model (TCR known): x_true uses
+the latent code of the true material, plug-in z = 0, and the draws are the codes of the same K training
+devices (--latent_draws train) or z ~ N(0, I) (prior).
+
 Usage: taskset -c 0-7,12-31 python -u bayes_program.py [--devices 120] [--draws 96] [--tcr known|prior]
-Writes results/bayes_program_tcr-<mode>.json and data/closed_loop/bayes_curves_<n>_tcr-<mode>.npz.
+                                                       [--latent latent_dz4_b0.001_s0 [--latent_draws train|prior]]
+Writes results/bayes_program_<tag>.json and data/closed_loop/bayes_curves_<n>_<tag>.npz, with tag
+tcr-<mode> or latent-<stem>-<draws>.
 """
 from __future__ import annotations
 
@@ -107,16 +113,25 @@ def main():
     ap.add_argument("--draws", type=int, default=96)
     ap.add_argument("--workers", type=int, default=22)
     ap.add_argument("--tcr", choices=("known", "prior"), default="known")
+    ap.add_argument("--latent", default=None, help="checkpoint stem of a train_latent.py model")
+    ap.add_argument("--latent_draws", choices=("train", "prior"), default="train")
     args = ap.parse_args()
+    if args.latent and args.tcr != "known":
+        ap.error("the latent models know the TCR")
     n, K, t0 = args.devices, args.draws, time.time()
-    cpath = os.path.join(CL.OUT, f"bayes_curves_{n}_tcr-{args.tcr}.npz")
+    tag = f"tcr-{args.tcr}" if args.latent is None else f"latent-{args.latent}-{args.latent_draws}"
+    cpath = os.path.join(CL.OUT, f"bayes_curves_{n}_{tag}.npz")
     if os.path.exists(cpath) and np.load(cpath)["x_draw"].shape[1] == K:
         c = np.load(cpath)
         x_true, x_plug, x_draw = c["x_true"], c["x_plug"], c["x_draw"]
     else:
-        x_true, x_plug, x_draw = surrogate_curves(n, K, args.tcr == "known")
+        if args.latent:
+            import train_latent as TL
+            x_true, x_plug, x_draw = TL.latent_curves(n, K, args.latent, NE, args.latent_draws)
+        else:
+            x_true, x_plug, x_draw = surrogate_curves(n, K, args.tcr == "known")
         np.savez(cpath, x_true=x_true, x_plug=x_plug, x_draw=x_draw)
-    mu_e, _ = DR.predict(n)
+    mu_e, _ = DR.predict(n, elec=args.latent is not None)
     x_early = mu_e[:, :NE]
 
     # ---- open loop, scored on the pulse_knobs.py windows
@@ -204,9 +219,9 @@ def main():
     for r in rows:
         print(f"{r['strategy']:8s} {r['level']:.2f}   " + "  ".join(f"{r[f'hit_within_{j}']:.2f}" for j in (1, 2, 3, 4, 6, 8))
               + f"   {r['median_trials']:.0f} ({r['mean_trials']:.2f})   {r['stuck']:.2f}")
-    json.dump(dict(devices=n, draws=K, tcr=args.tcr, sig_m=SIG_M, sig_r=SIG_R, t50=t50_rows, open_loop=open_rows, trial_rows=rows,
+    json.dump(dict(devices=n, draws=K, tcr=args.tcr, latent=args.latent, latent_draws=args.latent_draws, sig_m=SIG_M, sig_r=SIG_R, t50=t50_rows, open_loop=open_rows, trial_rows=rows,
                    trials={f"{d}_{X}_{s}": dict(state=state[(d, X, s)], trials=trials[(d, X, s)]) for d, X, s in trials}),
-              open(os.path.join(HERE, "results", f"bayes_program_tcr-{args.tcr}.json"), "w"), indent=1)
+              open(os.path.join(HERE, "results", f"bayes_program_{tag}.json"), "w"), indent=1)
     print(f"done ({time.time() - t0:.0f} s)")
 
 

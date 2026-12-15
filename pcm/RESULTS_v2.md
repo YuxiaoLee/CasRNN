@@ -432,15 +432,75 @@ Multi-event model, test targets with at least three earlier events (seed 0; Sect
 - **Conclusions.**
   - Measure the TCR. It is worth more than every sensor and history tested, for the amortized model as for the physics surrogate.
   - With the TCR known, what is left is the GSST material. No electrical or 1550 nm signal in this device reveals it, so a model can only average over it (amortized) or carry it as an explicit unknown that readouts update (Bayes).
-  - For control, a learned model should output curves one device could have: samples, or a curve with a separate offset and steepness, rather than a mean. That is the change that would let an amortized model match the Bayesian loop.
+  - For control, a learned model should output curves one device could have: samples, or a curve with a separate offset and steepness, rather than a mean. That is the change that would let an amortized model match the Bayesian loop. Section 13 makes it.
 
-## 13. Problems found while running, and their fixes
+## 13. Curves one device could have: a latent material code (`train_latent.py`)
+
+- **The idea.** Section 12 traced the amortized model's extra half pulse to its curve: the mean over the material it cannot see, which is 1.5–1.8× too shallow.
+  - The plan-only early model (TCR known) gets a latent code z as an extra static input.
+  - In training, z comes from an encoder of the device's 17 hidden parameters: a conditional VAE with a KL penalty of weight β to N(0, I).
+  - At test time the parameters are not used. Each z gives the curve of one possible device, and readouts reweight draws of z exactly as Section 11 reweights the design surrogate's parameter draws.
+- **Runs.** One seed, 20,000 steps, β = 10⁻³; dz = 4 for programming, dz = 2 and 1 as an ablation (`checkpoints/latent_dz*_b0.001_s0.pt`, `results/runs_latent.jsonl`).
+- **Programming.** `bayes_program.py --latent latent_dz4_b0.001_s0`. The draws are either the codes of the same 96 training devices as Section 11's prior (`--latent_draws train`) or z ~ N(0, I) (`prior`). Plug-in is z = 0.
+
+Test set, plan only, TCR known, MAE:
+
+| model | peak T (K) | final X | final X, switched events |
+|---|---|---|---|
+| early model (Section 12) | 22.5 | 0.028 | 0.054 |
+| latent dz = 4, z = 0 | 20.7 | 0.027 | 0.053 |
+| latent dz = 1, z = code of the true material | 17.0 | 0.018 | 0.036 |
+| latent dz = 2, z = code of the true material | 10.6 | 0.015 | 0.030 |
+| latent dz = 4, z = code of the true material | 9.9 | 0.013 | 0.026 |
+| design, every parameter known | 8.1 | 0.011 | |
+
+- **Two numbers carry almost everything the material does to an event.** With the true material's code, two dimensions bring the error to 10.6 K, against 8.1 K with all 29 parameters known; one dimension leaves 17 K.
+  - The two dimensions are linear in the parameters (R² 0.95–0.98). They mix mainly the SiN heat capacity and the liquid GSST conductivity.
+  - In the dz = 4 model, one code follows the SiN heat capacity (r = −0.91) and one the liquid conductivity (r = 0.95). The third carries almost nothing (KL 0.5 nats against 2.4–3.4).
+  - These two set how fast the stack heats and how the melt spreads. Neither is visible to the sensors (Section 6), which is why one event cannot identify them.
+
+X(end time) curves against the simulated crossings (as in Section 12):
+
+| curve | X = 0.5 crossing, r / MAE (µs) | 0.85→0.15 span, predicted / true (median, IQR) | error left after the best constant shift (µs) |
+|---|---|---|---|
+| early model (Section 12) | 0.68 / 0.48 | 1.56 (1.14–2.04) | 0.14 |
+| latent, z = 0 | 0.74 / 0.39 | 1.00 (0.89–1.33) | 0.08 |
+| latent, code of the true material | 0.96 / 0.18 | 1.11 (0.96–1.33) | 0.08 |
+| design plug-in (Section 12) | 0.73 / 0.40 | 1.00 (0.88–1.33) | 0.08 |
+
+| first pulse, hit within ±0.1 (0.25 / 0.5 / 0.75) | latent model | design surrogate (Section 11) |
+|---|---|---|
+| early model, mean (Section 12) | 18 / 21 / 23 % | |
+| plug-in | 23 / 28 / 31 % | 22 / 22 / 38 % |
+| marginal, highest chance of a hit, training-device draws | 21 / 18 / 33 % (it predicts 22 / 23 / 34 %) | 20 / 23 / 27 % (it predicts 22 / 24 / 30 %) |
+| marginal, highest chance of a hit, z ~ N(0, I) | 12 / 14 / 23 % (it predicts 19 / 21 / 29 %) | |
+| true material | 33 / 32 / 55 % | 42 / 43 / 62 % |
+
+| trial and verify (misses count as 9) | within 1 / 2 / 3 / 4 / 8 trials, all levels | median (mean) trials |
+|---|---|---|
+| shift, early model (Section 12) | 21 / 50 / 70 / 85 / 96 % | 3 (3.0) |
+| shift, latent z = 0 | 24 / 61 / 84 / 92 / 96 % | 2 (2.6) |
+| bayes, latent, training-device draws | 24 / 63 / 87 / 94 / 96 % | 2 (2.5) |
+| bayes, latent, z ~ N(0, I) | 17 / 59 / 84 / 93 / 96 % | 2 (2.7) |
+| shift, design plug-in (Section 11) | 23 / 64 / 84 / 91 / 96 % | 2 (2.6) |
+| bayes, design surrogate (Section 11) | 23 / 66 / 87 / 94 / 96 % | 2 (2.5) |
+
+Differences in mean trials, paired over the 120 devices × 3 levels (95 % bootstrap interval over devices):
+- latent shift − early-model shift: −0.42 (−0.60 to −0.24); fewer pulses on 46 % of targets, more on 20 %.
+- latent bayes − design bayes: +0.01 (−0.07 to +0.10).
+- latent bayes with N(0, I) draws − with training-device draws: +0.16 (+0.03 to +0.29).
+
+- **The half pulse is recovered.** With single-device curves, the learned model needs the same number of pulses as the physics surrogate with Bayesian updating (mean 2.5, median 2). It does not need the material parameterized, only a 2–4 number code learned in simulation.
+- **The prior over codes matters for the first pulse.** With β = 10⁻³ the codes of real devices do not fill N(0, I) (sd 0.8 in the main dimensions, 0.24 in the weak one). Draws from N(0, I) include devices the data never held, which worsens the first pulse (12–23 % against 18–33 %) and costs 0.16 pulses. The codes of training devices are the natural prior; a larger β or a learned prior would be needed to draw from N(0, I).
+- **Where this leaves the learned model.** In this loop, the learned model is worth what the physics surrogate is, once it outputs curves one device could have and the TCR is measured. What remains is set by the first pulse (about 20–30 % per level, against 33–62 % with the material known) and by the steepest devices (3–6 % of targets stuck between two 0.1 µs grid points).
+
+## 14. Problems found while running, and their fixes
 
 - **Drive amplitude missing in the design task.** The drive is normalized per event, and the first design runs did not get log V_max and log P_max. They predicted the pulse shape without its height and lost to the linear model (128 K peak-T error). The amplitude is now part of the static input for every task.
 - **Checkpoint selection on the NLL.** Validation NLL exploded as the network grew overconfident on unseen devices, so the selected checkpoint came from step ~4000. Selection now uses the MAE of the predicted mean.
 - **Early task without a dense loss and without X0.** The first early runs trained only the end-of-sequence heads. The gradient had to cross hundreds of zero-input steps, and the network ignored the observations: identical results at every f. These runs also hid the initial map, which for the 58 % unchanged events is the answer. The early task now gets the initial map and the full trace loss, and reports the forecast error after the observation point.
 
-## 14. Caveats and next steps
+## 15. Caveats and next steps
 
 - **One seed, and training not converged.** Validation loss still falls at 20,000 steps; differences below ~10 % between configurations are not resolved.
 - **The simulator is only partly calibrated** (`CALIBRATION.md`).
@@ -450,9 +510,8 @@ Multi-event model, test targets with at least three earlier events (seed 0; Sect
   - GSST dn/dT is not modelled; it would add a thermal signal to the in-pulse reflectance and could change Sections 5–6.
 - **Drive amplitudes in dataset v2 are set relative to each device's true melting onset.** The amplitude therefore carries some information about the hidden parameters (the factor is random over 0.6–2.2, so not much). The closed-loop study (Section 8) uses a nominal onset instead.
 - **Calibration pulses.** The history in Section 7 is whatever the chain happened to contain. Designing a few pulses to measure the switching threshold, and testing how much they shorten the closed-loop timing error, is the next experiment.
-- **Sections 5–9 treat the heater TCR as hidden.** Section 12 retrains the early and multi-event models with it known. Sections 8–9's closed-loop numbers are the TCR-hidden case. Still to do:
-  - train the history model on trial sequences (Section 9);
-  - have the amortized model output single-device curves (samples, or an offset and a steepness) instead of a mean (Section 12).
+- **Sections 5–9 treat the heater TCR as hidden.** Section 12 retrains the early and multi-event models with it known, and Section 13 gives the amortized model single-device curves. Sections 8–9's closed-loop numbers are the TCR-hidden case. Still to do: train the history model on trial sequences (Section 9).
+- **The latent code is learned with the simulator's material parameters** (Section 13). Deployment needs none of them, but the decoder carries the simulator's physics: on real devices, any gap between simulator and device must be absorbed by the code fitted from readouts.
 - **The trial loops ignore readout noise and drift.** Readouts are exact simulated X values; a real loop reads reflectance (U-shaped in X, Section 1) with noise, and each SET–RESET cycle may change the device.
 - **Optical levels.** Section 10 found that partial states of equal mean X differ in shape (lateral stripe or buried layer). Whether a target *reflectance* is reachable and stable across knobs is untested.
 - **Windows assume X falls monotonically with the knob** (true for all but 3–4 devices per amplitude knob) and are resolved only to the 0.1 µs or 0.25 % grid.
