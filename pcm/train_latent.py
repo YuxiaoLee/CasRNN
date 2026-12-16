@@ -10,8 +10,12 @@ Bayesian design surrogate by about half a pulse. Here the static input also gets
             devices the data could hold. Readouts reweight the draws (bayes_program.py --latent).
 Test metrics are reported with z from the encoder (the material known, an upper bound) and with z = 0.
 
-Usage: taskset -c 0-7,12-31 python -u train_latent.py --dz 4 --beta 1e-3 [--steps 20000]
-Results are appended to results/runs_latent.jsonl; checkpoints/latent_dz<dz>_b<beta>_s<seed>.pt.
+--rhead adds the readout a bench has: the final room-temperature reflectance at 1550 nm and the camera-band
+mean (RESULTS_v2.md Section 14), from the predicted final X map and the static input with z. The hidden
+optical constants then enter the code too, so --dz 6 is the natural size.
+
+Usage: taskset -c 0-7,12-31 python -u train_latent.py --dz 4 --beta 1e-3 [--steps 20000] [--rhead]
+Results are appended to results/runs_latent.jsonl; checkpoints/latent_dz<dz>_b<beta>_s<seed>[_R].pt.
 """
 from __future__ import annotations
 
@@ -31,37 +35,51 @@ import train_v2 as V
 HERE = V.HERE
 PLAN = SimpleNamespace(task="early", obs="", obs_list=[], head="anchored")
 EVAL_BS = 128          # the GPU is shared; 512-sequence batches ran out of memory
+R_NAMES = ("R_final", "R_final_band")
 
 
 class LatentNet(nn.Module):
-    def __init__(self, n_in, static_dim, n_hid, dz):
+    def __init__(self, n_in, static_dim, n_hid, dz, rhead=False):
         super().__init__()
         self.dz = dz
         self.enc = nn.Sequential(nn.Linear(n_hid, 128), nn.GELU(), nn.Linear(128, 128), nn.GELU(),
                                  nn.Linear(128, 2 * dz))
         self.net = V.GRUNet(n_in, static_dim + dz, True, "anchored", 0)
+        self.rhead = nn.Sequential(nn.Linear(512 + static_dim + dz, 256), nn.GELU(), nn.Linear(256, 256), nn.GELU(),
+                                   nn.Linear(256, len(R_NAMES))) if rhead else None
 
     def encode(self, hid):
         mu, lv = self.enc(hid).chunk(2, -1)
         return mu, lv.clamp(-10.0, 4.0)
 
     def forward(self, x, static, X0, z):
-        return self.net(x, torch.cat([static, z], -1), X0)
+        sz = torch.cat([static, z], -1)
+        o = self.net(x, sz, X0)
+        if self.rhead is not None:                # reflectance of the predicted final film
+            o["R"] = self.rhead(torch.cat([o["Xf"], sz], -1))
+        return o
 
 
 def kl(mu, lv):
     return 0.5 * (mu ** 2 + lv.exp() - 1.0 - lv)          # per dimension
 
 
-def ck_name(dz, beta, seed):
-    return f"latent_dz{dz}_b{beta:g}_s{seed}"
+def ck_name(dz, beta, seed, rhead=False):
+    return f"latent_dz{dz}_b{beta:g}_s{seed}" + ("_R" if rhead else "")
+
+
+def r_targets(D, path):
+    """(n, 2) final reflectances of the events in D, on D's device."""
+    d = np.load(path)
+    D.g_R = torch.tensor(np.stack([d[k] for k in R_NAMES], -1).astype(np.float32), device=D.device)
 
 
 def load(path, Dl):
     """A LatentNet from a checkpoint; dz is read from the encoder's output layer."""
     st = torch.load(path)
     dz = st["enc.4.weight"].shape[0] // 2
-    m = LatentNet(V.n_inputs(PLAN), V.static_dim(Dl, PLAN), len(Dl.hidden_cols), dz).cuda()
+    m = LatentNet(V.n_inputs(PLAN), V.static_dim(Dl, PLAN), len(Dl.hidden_cols), dz,
+                  rhead="rhead.0.weight" in st).cuda()
     m.load_state_dict(st)
     return m.eval()
 
@@ -86,8 +104,10 @@ def train(args):
     D = V.V2Data(args.data, known=V.known_names(True))
     tr, va, te = D.idx["train"], D.idx["val"], D.idx["test"]
     D.finalize(tr)
+    if args.rhead:
+        r_targets(D, args.data)
     hc = D.hidden_cols
-    model = LatentNet(V.n_inputs(PLAN), V.static_dim(D, PLAN), len(hc), args.dz).to(D.device)
+    model = LatentNet(V.n_inputs(PLAN), V.static_dim(D, PLAN), len(hc), args.dz, args.rhead).to(D.device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.steps, pct_start=0.1)
     rng = np.random.default_rng(args.seed)
@@ -97,7 +117,10 @@ def train(args):
         x, s, X0 = V.make_inputs(D, b, PLAN)
         mu, lv = model.encode(D.g_params[b][:, hc])
         z = mu + torch.randn_like(mu) * (0.5 * lv).exp()
-        L = V.losses(D, b, model(x, s, X0, z), PLAN)
+        o = model(x, s, X0, z)
+        L = V.losses(D, b, o, PLAN)
+        if args.rhead:
+            L["R"] = args.w_R * F.l1_loss(o["R"], D.g_R[b])
         L["kl"] = args.beta * kl(mu, lv).sum(-1).mean()
         loss = sum(L.values())
         opt.zero_grad(set_to_none=True)
@@ -120,6 +143,8 @@ def train(args):
                     ov = model(xv, sv, X0v, zv)
                     Lv = V.losses(D, bv, ov, PLAN)
                     Lv["fin"] = 0.2 * F.l1_loss(ov["fin_mu"], D.g_fin[bv])
+                    if args.rhead:
+                        Lv["R"] = args.w_R * F.l1_loss(ov["R"], D.g_R[bv])
                     Lv["kl"] = args.beta * kl(mu, lv).sum(-1).mean()
                     for k_, t_ in Lv.items():
                         terms[k_] = terms.get(k_, 0.0) + float(t_) * len(bv)
@@ -131,27 +156,33 @@ def train(args):
             print(f"  step {step:6d}  train {float(loss):.4f}  val {v:.4f}  ("
                   + " ".join(f"{k_} {t_:.4f}" for k_, t_ in terms.items()) + f")  ({time.time() - t0:.0f} s)", flush=True)
     model.load_state_dict(best_state)
-    res = dict(dz=args.dz, beta=args.beta, steps=args.steps, seed=args.seed, tag=args.tag, n_train=len(tr),
+    res = dict(dz=args.dz, beta=args.beta, rhead=args.rhead, steps=args.steps, seed=args.seed, tag=args.tag, n_train=len(tr),
                train_s=time.time() - t0, params=sum(p.numel() for p in model.parameters()))
     with torch.no_grad():
         mu, lv = model.encode(D.g_params[torch.tensor(te, device=D.device)][:, hc])
         res["kl_per_dim"] = [round(float(k), 3) for k in kl(mu, lv).mean(0)]
     for mode in ("post", "zero"):
-        res.update(V.metrics(D, te, predict(model, D, te, mode), PLAN, f"{mode}_"))
+        o = predict(model, D, te, mode)
+        res.update(V.metrics(D, te, o, PLAN, f"{mode}_"))
+        if args.rhead:
+            y = D.g_R[torch.tensor(te, device=D.device)].cpu().numpy()
+            for j, k in enumerate(R_NAMES):
+                res[f"{mode}_mae_{k}"] = float(np.abs(o["R"][:, j] - y[:, j]).mean())
     os.makedirs(V.RESULTS, exist_ok=True)
     with open(os.path.join(V.RESULTS, "runs_latent.jsonl"), "a") as fh:
         fh.write(json.dumps(res) + "\n")
     if args.save:
         os.makedirs(os.path.join(HERE, "checkpoints"), exist_ok=True)
-        torch.save(best_state, os.path.join(HERE, "checkpoints", ck_name(args.dz, args.beta, args.seed) + ".pt"))
+        torch.save(best_state, os.path.join(HERE, "checkpoints", ck_name(args.dz, args.beta, args.seed, args.rhead) + ".pt"))
     return res
 
 
 # ----------------------------------------------------------------------------- curves for programming
-def latent_curves(n, K, ck, NE, draws="train", seed=0, bs=256):
+def latent_curves(n, K, ck, NE, draws="train", seed=0, bs=256, out="X"):
     """X_final(end time) for the first n closed-loop test devices: with z from the true material
     (x_true), z = 0 (x_plug) and K draws of z (x_draw). draws='train': the encoder means of the same K
-    training devices bayes_program.py uses as its prior; 'prior': z ~ N(0, I)."""
+    training devices bayes_program.py uses as its prior; 'prior': z ~ N(0, I).
+    out='R': the final 1550 nm reflectance instead (a --rhead checkpoint); 'XR': both, as a last axis of 2."""
     import closed_loop as CL
     plans = CL.Plans(V, os.path.join(CL.OUT, f"long_{n}.npz"), "cuda", known=V.known_names(True))
     Dl = plans.Dl
@@ -169,7 +200,7 @@ def latent_curves(n, K, ck, NE, draws="train", seed=0, bs=256):
             z_k = np.random.default_rng(seed).standard_normal((K, m.dz)).astype(np.float32)
 
     def run(Z):
-        """Z: (n, R, dz) -> (n, R, NE)."""
+        """Z: (n, R, dz) -> (n, R, NE[, 2])."""
         R = Z.shape[1]
         dev = np.repeat(np.arange(n), R * NE)
         end = np.tile(np.arange(NE), n * R)
@@ -183,8 +214,10 @@ def latent_curves(n, K, ck, NE, draws="train", seed=0, bs=256):
                 f = plans.build(dev[sl], end[sl], n_obs[sl])
                 x, s, X0 = V.make_inputs(plans, torch.arange(len(f), device=f.device), PLAN, f)
                 o = m(x, s, X0, Zg[torch.tensor(zi[sl], device="cuda")])
-                xs.append(o["fin_mu"][:, 0].float().cpu().numpy())
-        return np.concatenate(xs).reshape(n, R, NE)
+                v = torch.stack([o["fin_mu"][:, 0]] + ([o["R"][:, 0]] if out != "X" else []), -1)
+                xs.append(v.float().cpu().numpy())
+        a = np.concatenate(xs).reshape(n, R, NE, -1)
+        return a if out == "XR" else a[..., -1]
 
     t0 = time.time()
     x_true = run(z_true[:, None])[:, 0]
@@ -206,6 +239,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tag", default="")
     ap.add_argument("--save", action="store_true")
+    ap.add_argument("--rhead", action="store_true")
+    ap.add_argument("--w_R", type=float, default=1.0)
     args = ap.parse_args()
     V.report(train(args))
 

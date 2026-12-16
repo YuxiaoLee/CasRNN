@@ -1,0 +1,35 @@
+sub-melt runs with any amorphization: 0
+
+Lambda_lin to 0.25 a_p:
+  all            n=152 rank corr -0.61 (p 1.0e-16)
+  20 us base     n= 46 rank corr -0.68 (p 1.8e-07)
+  interventions  n= 60 rank corr -0.35 (p 6.0e-03)
+  Lambda_lin 0-0.5: n=111  layered median 0.99  mean 0.90
+  Lambda_lin 0.5-1: n= 10  layered median 0.35  mean 0.33
+  Lambda_lin 1-2: n= 12  layered median 0.72  mean 0.63
+  Lambda_lin 2-5: n= 10  layered median 0.53  mean 0.53
+  Lambda_lin 5-20: n=  6  layered median 0.28  mean 0.27
+  Lambda_lin 20-None: n=  3  layered median 0.03  mean 0.03
+
+Lambda_lin to 0.5 a_p:
+  all            n=152 rank corr -0.61 (p 1.1e-16)
+  20 us base     n= 46 rank corr -0.69 (p 1.4e-07)
+  interventions  n= 60 rank corr -0.35 (p 6.1e-03)
+  Lambda_lin 0-0.5: n= 83  layered median 1.00  mean 0.93
+  Lambda_lin 0.5-1: n= 11  layered median 0.90  mean 0.84
+  Lambda_lin 1-2: n= 16  layered median 0.95  mean 0.83
+  Lambda_lin 2-5: n= 15  layered median 0.29  mean 0.29
+  Lambda_lin 5-20: n= 18  layered median 0.77  mean 0.68
+  Lambda_lin 20-None: n=  9  layered median 0.21  mean 0.19
+
+Lambda_lin to 0.75 a_p:
+  all            n=152 rank corr -0.58 (p 3.8e-15)
+  20 us base     n= 46 rank corr -0.68 (p 2.0e-07)
+  interventions  n= 60 rank corr -0.32 (p 1.4e-02)
+  Lambda_lin 0-0.5: n= 49  layered median 1.00  mean 0.98
+  Lambda_lin 0.5-1: n= 22  layered median 0.95  mean 0.91
+  Lambda_lin 1-2: n= 23  layered median 0.89  mean 0.81
+  Lambda_lin 2-5: n= 13  layered median 0.95  mean 0.79
+  Lambda_lin 5-20: n= 18  layered median 0.33  mean 0.40
+  Lambda_lin 20-None: n= 27  layered median 0.50  mean 0.52
+-> /home/yuxiao/Yuxiao Li/Cas_RNN/pcm/results/partial_shape_linear.json

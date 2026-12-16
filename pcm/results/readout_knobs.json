@@ -1,0 +1,89 @@
+{
+ "width": {
+  "states": 2474,
+  "partial": 1289,
+  "layered_columns_median": 1.0,
+  "1550 nm": {
+   "devices": 120,
+   "nonmono_median": 0.382586187050578,
+   "devices_nonmono": 0.7,
+   "twopoint_partial_err_median": 0.2758584398113342,
+   "twopoint_partial_gt01": 0.8564778898370831,
+   "twopoint_partial_gt01_by_thick": {
+    "50-100 nm": 0.6635514018691588,
+    "100-200 nm": 0.8337801608579088,
+    "200-400 nm": 0.9273504273504274
+   }
+  },
+  "camera band": {
+   "devices": 120,
+   "nonmono_median": 0.6726624823674177,
+   "devices_nonmono": 0.925,
+   "twopoint_partial_err_median": 0.34640328050155644,
+   "twopoint_partial_gt01": 0.9200930954228084,
+   "twopoint_partial_gt01_by_thick": {
+    "50-100 nm": 0.8177570093457944,
+    "100-200 nm": 0.9624664879356568,
+    "200-400 nm": 0.9287749287749287
+   }
+  }
+ },
+ "amp_20us": {
+  "states": 3547,
+  "partial": 2249,
+  "layered_columns_median": 0.3333333333333333,
+  "1550 nm": {
+   "devices": 120,
+   "nonmono_median": 0.13207231517685175,
+   "devices_nonmono": 0.5166666666666667,
+   "twopoint_partial_err_median": 0.1141400384235205,
+   "twopoint_partial_gt01": 0.5206758559359715,
+   "twopoint_partial_gt01_by_thick": {
+    "50-100 nm": 0.1140495867768595,
+    "100-200 nm": 0.4627092846270928,
+    "200-400 nm": 0.8085106382978723
+   }
+  },
+  "camera band": {
+   "devices": 120,
+   "nonmono_median": 0.4618783249039835,
+   "devices_nonmono": 0.8583333333333333,
+   "twopoint_partial_err_median": 0.14712639024436483,
+   "twopoint_partial_gt01": 0.6078257003112495,
+   "twopoint_partial_gt01_by_thick": {
+    "50-100 nm": 0.21487603305785125,
+    "100-200 nm": 0.7168949771689498,
+    "200-400 nm": 0.7760891590678825
+   }
+  }
+ },
+ "amp_2us": {
+  "states": 5108,
+  "partial": 4096,
+  "layered_columns_median": 1.0,
+  "1550 nm": {
+   "devices": 120,
+   "nonmono_median": 0.4230815540055378,
+   "devices_nonmono": 0.725,
+   "twopoint_partial_err_median": 0.2914622030231746,
+   "twopoint_partial_gt01": 0.9098639455782312,
+   "twopoint_partial_gt01_by_thick": {
+    "50-100 nm": 0.8842412451361867,
+    "100-200 nm": 0.9217264081931237,
+    "200-400 nm": 0.9187996469549867
+   }
+  },
+  "camera band": {
+   "devices": 120,
+   "nonmono_median": 0.6799359045532567,
+   "devices_nonmono": 0.925,
+   "twopoint_partial_err_median": 0.38955608112994955,
+   "twopoint_partial_gt01": 0.9611678004535147,
+   "twopoint_partial_gt01_by_thick": {
+    "50-100 nm": 0.9669260700389105,
+    "100-200 nm": 0.9824433065106072,
+    "200-400 nm": 0.9302736098852604
+   }
+  }
+ }
+}

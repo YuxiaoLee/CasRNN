@@ -1,0 +1,16 @@
+width: relative grid step at the targets median 2.00 %; relative window median R 1.92 %, X 4.63 %
+amp_20us: relative grid step at the targets median 0.22 %; relative window median R 0.78 %, X 1.05 %
+550 width-knob points x 2 simulations
+
+R targets: tolerated relative power error (full window), median [p25]
+  50-100 nm   n=105  width  1.02 % [0.67]   amplitude  0.84 % [0.59]   ratio 0.88
+  100-200 nm  n=108  width  1.01 % [0.68]   amplitude  0.78 % [0.51]   ratio 0.87
+  200-400 nm  n=123  width  0.98 % [0.66]   amplitude  0.75 % [0.46]   ratio 0.69
+  all         n=336  width  0.99 % [0.67]   amplitude  0.78 % [0.51]   ratio 0.79
+
+X targets: tolerated relative power error (full window), median [p25]
+  50-100 nm   n=105  width  1.31 % [0.88]   amplitude  0.87 % [0.63]   ratio 0.75
+  100-200 nm  n=108  width  2.04 % [1.42]   amplitude  0.81 % [0.62]   ratio 0.42
+  200-400 nm  n=123  width  3.55 % [2.31]   amplitude  1.32 % [0.93]   ratio 0.41
+  all         n=336  width  2.20 % [1.38]   amplitude  1.02 % [0.71]   ratio 0.46
+-> /home/yuxiao/Yuxiao Li/Cas_RNN/pcm/results/knob_tolerance.json

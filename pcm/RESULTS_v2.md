@@ -1,6 +1,6 @@
 # PCM switching: dataset v2 and three tasks
 
-Results as of 2026-12-10. Runs are in `results/runs_v2.jsonl` (tag `v2a`) and `results/runs_chain.jsonl` (tag `c1`), one log per run in `results/logs_v2/` and `results/logs_chain/`; `python v2_table.py` prints the tables of Sections 3–7. The closed-loop study is in `results/closed_loop.json` and `results/closed_loop.log`. Calibration of the simulator inputs is in `CALIBRATION.md`; the v1 study is in `RESULTS.md`.
+Results as of 2026-12-10; Sections 14–17 were added on 2026-12-15. Runs are in `results/runs_v2.jsonl` (tag `v2a`) and `results/runs_chain.jsonl` (tag `c1`), one log per run in `results/logs_v2/` and `results/logs_chain/`; `python v2_table.py` prints the tables of Sections 3–7. The closed-loop study is in `results/closed_loop.json` and `results/closed_loop.log`. Sections 14–17 write `results/readout_*.json`, `results/optical_program_*.json`, `results/partial_shape_*.json` and `results/knob_tolerance.json`. Calibration of the simulator inputs is in `CALIBRATION.md`; the v1 study is in `RESULTS.md`. A literature check of Sections 14–17 is in `research_notes/novelty_partial_state_shape.md`.
 
 The survey in `reports/` found that predicting v1's fixed-device traces was not what experiments need. Hu's group and others measure one event at a time, know the device geometry but not its exact material state, and read the device out electrically and with a camera. v2 is built around three questions that follow from that:
 
@@ -494,13 +494,284 @@ Differences in mean trials, paired over the 120 devices × 3 levels (95 % bootst
 - **The prior over codes matters for the first pulse.** With β = 10⁻³ the codes of real devices do not fill N(0, I) (sd 0.8 in the main dimensions, 0.24 in the weak one). Draws from N(0, I) include devices the data never held, which worsens the first pulse (12–23 % against 18–33 %) and costs 0.16 pulses. The codes of training devices are the natural prior; a larger β or a learned prior would be needed to draw from N(0, I).
 - **Where this leaves the learned model.** In this loop, the learned model is worth what the physics surrogate is, once it outputs curves one device could have and the TCR is measured. What remains is set by the first pulse (about 20–30 % per level, against 33–62 % with the material known) and by the steepest devices (3–6 % of targets stuck between two 0.1 µs grid points).
 
-## 14. Problems found while running, and their fixes
+## 14. Reading the state: reflectance instead of X (`readout.py`)
+
+Sections 9–13 verify each trial with the exact simulated mean X. A bench reads light. `readout.py spectra` re-runs the width runs of Section 10 on the 120 test devices (2474 single pulses from the crystalline film; 6 min at 24 workers). For each run it keeps the final X field and the room-temperature reflectance spectrum, 600–1700 nm in 10 nm steps, of three films: the final one, the crystalline start and a fully amorphous one. `readout.py analyze` reads them (`results/readout_analysis.json`). The readout noise is 0.005 absolute reflectance.
+
+**One wavelength does not determine X.**
+- At 1550 nm, R is not monotone in X on 70 % of devices: it rises and then falls, or the reverse. A median 38 % of R's travel along a device's trajectory runs backwards.
+- How far R departs from monotone follows the GSST thickness (rank correlation +0.63); no other known or hidden parameter exceeds 0.17. This fits Section 10's buried amorphous layer: a partly amorphized film is a bilayer, and its reflectance is set by interference rather than by mean X.
+- Converting R linearly between the crystalline and amorphous readings misses X by more than 0.1:
+
+| GSST thickness | devices | two-point X error, median | error > 0.1 |
+|---|---|---|---|
+| 50–100 nm | 36 | 0.010 | 25 % |
+| 100–200 nm | 40 | 0.054 | 45 % |
+| 200–400 nm | 44 | 0.171 | 60 % |
+
+The devices this simulator was checked against are thick: Aryana's GSST is 210 nm and Popescu's 370 nm. The camera-band mean (Hu's SWIR images) is worse: a median 67 % of its travel runs backwards, and its crystalline-to-amorphous contrast has a median of 12 % of the crystalline reading.
+
+**A few wavelengths carry the information.** Along each device's own trajectory, these are pairs of states whose X differ by more than 0.2 but whose readouts all agree within 0.01:
+
+| readout | such pairs | devices with any |
+|---|---|---|
+| 1550 nm | 3.6 % | 67 % |
+| camera band (mean) | 16 % | 91 % |
+| 1310 + 1550 nm | 0.1 % | 7 % |
+| 4 lasers, 1310/1450/1550/1620 nm | 0 | 0 |
+| spectrometer, 1260–1680 nm | 0 | 0 |
+
+**On an unseen device, the readout does not translate into X.** Gradient boosting maps the readout, the crystalline reference (and optionally an amorphous reference measured once with a long pulse) and the 10 known geometry parameters to X. Training is grouped 5-fold CV by device, so each fold trains on 96 devices. X error is reported over all states and over 0.15 < X < 0.85, where the targets lie:
+
+| readout | references | error, median | > 0.1 | > 0.1 at 0.15 < X < 0.85 |
+|---|---|---|---|---|
+| 1550 nm | crystalline | 0.204 | 71 % | 74 % |
+| 4 lasers | crystalline | 0.117 | 55 % | 63 % |
+| spectrometer 1260–1680 | crystalline | 0.101 | 51 % | 53 % |
+| 600–1700 nm | crystalline | 0.040 | 22 % | 36 % |
+| 1550 nm | + amorphous | 0.108 | 53 % | 68 % |
+| 4 lasers | + amorphous | 0.044 | 32 % | 53 % |
+| spectrometer 1260–1680 | + amorphous | 0.035 | 26 % | 45 % |
+
+- **The trial loops of Sections 9–13 assume a readout a bench does not have.** Their tolerance is ±0.1 in X. No readout here, generic or calibrated, places X within it reliably on a thick film.
+- **The obstacle is the map, not the information.** With 2–4 wavelengths, states on one device never collide. But the map from spectrum to X depends on the hidden optical constants (`nk_mix`, `n_am_shift`) and on how the amorphous region is shaped, so it does not carry from device to device. Ninety-six training devices per fold is small, and a larger set may close some of the gap.
+- **Two ways forward.**
+  - Define the levels optically: the target is R* at the working wavelength, which is what an application needs, and the readout is then the target itself. The loop must handle R(w) that is not monotone.
+  - Or make the model predict the readout as well as X, and infer the device's state from readouts (Section 13's code, fitted to spectra rather than to X).
+
+## 15. Programming to a reflectance target (`optical_program.py`)
+
+Section 14 left two options; this section takes the first. A level is now a reflectance at 1550 nm, which is what an application needs:
+
+- R\*_q = R_c + q (R_e − R_c) for q = 0.25, 0.5, 0.75, where R_c is the crystalline reading and R_e the reading after the longest pulse on the grid. Both are read with noise.
+- A trial hits when |R − R\*| ≤ 0.1 |R_e − R_c|.
+- Every reading carries noise of 0.005 absolute reflectance.
+- Devices with |R_e − R_c| < 0.05 are left out (112 of 120 kept).
+- As in Sections 9–13, each trial starts from the crystalline film, with at most 8 trials and a miss scored as 9.
+
+The truth is `readout.py curves`: all 120 test devices × 131 end times (0.5–13.5 µs), 15,720 simulations.
+
+**Model: predicted X map + exact optics.**
+- A learned reflectance head (`train_latent.py --rhead`) did not work. On the final 1550 nm reflectance it reached MAE 0.047 with the true code, and the code did not help (0.048 with z = 0).
+- The hybrid instead takes Section 13's predicted 32 × 16 X map and computes R with a batched transfer matrix (`Optics`, the simulator's stack and Lorentz–Lorenz mixing; it matches `pcm_sim` to 7e-16).
+- Passing the true map through the 32 × 16 grid costs a median 0.003 in R on partial states (p90 0.010).
+- Over the whole grid, the hybrid's R error is 0.007 with the true code and 0.013 with z = 0. On partial states (0.1 < X < 0.9) it is 0.051 (median 0.028): the map error matters most where the film is a bilayer.
+- With the nominal optical constants in place of the true ones, the error grows to 0.040 (true code) and 0.044 (z = 0).
+
+**Strategies.**
+- bisect, shift and bayes are those of Sections 9–11. Their first pulse is the model's most likely hit.
+- bisect0 and step0 use no model. Their first pulse comes from a lookup table: per level, the median grid index where the other devices reach it.
+  - bisect0 then bisects.
+  - step0 is the heuristic of NEO-PGA (Chen et al., Sci. Adv.): step 8 grid points toward the target and halve the step whenever the direction reverses.
+
+**Exact X readout, for reference** (Sections 9–13's setting, now with the model-free baselines):
+
+| strategy | ≤ 1 | ≤ 3 | ≤ 8 | mean trials |
+|---|---|---|---|---|
+| bayes (latent code) | 0.24 | **0.87** | 0.96 | **2.51** |
+| shift | 0.24 | 0.72 | 0.96 | 2.86 |
+| bisect (model's first pulse) | 0.24 | 0.59 | 0.96 | 3.27 |
+| bisect0 (no model) | 0.18 | 0.57 | 0.96 | 3.49 |
+| step0 (NEO-PGA-style, no model) | 0.18 | 0.55 | 0.96 | 3.66 |
+
+The model saves 1.15 trials per level against the incremental heuristic, and 0.98 against model-free bisection.
+
+**Reflectance targets, width knob** (5 noise seeds):
+
+| strategy | ≤ 1 | ≤ 3 | ≤ 8 | mean trials | wrong stops |
+|---|---|---|---|---|---|
+| bayes | 0.10 | 0.36 | 0.53 | 5.80 | 8.5 % |
+| shift | 0.10 | 0.35 | 0.57 | 5.79 | 7.3 % |
+| bisect | 0.10 | 0.24 | 0.59 | 5.95 | 8.3 % |
+| bisect0 | 0.05 | 0.27 | 0.63 | 5.75 | 8.0 % |
+| step0 | 0.05 | 0.21 | 0.63 | 6.25 | 7.4 % |
+| *perfect model (truth as the model)* | 0.68 | 0.69 | 0.69 | 3.52 | 5.4 % |
+
+A wrong stop is a reading inside the tolerance whose noiseless value is outside it.
+
+**Why it fails: resolution, not the model.**
+- **Reachability.** Only 73 % of the targets are reachable at any end time on the 0.1 µs grid. Even the perfect model hits only 0.69.
+- **Window size.** The windows that exist are a median of one grid point wide. Hitting the unreachable targets would need a median step of 51 ns (p10 25 ns, p90 79 ns).
+- **Jump size.** One 0.1 µs step moves R by up to 0.36 of the contrast, against 0.15 for X. The bilayer's interference makes R jump where X moves smoothly.
+- **The model adds little here.** With the true material, shift reaches 0.61, and the model-based strategies are no better than bisect0. With the nominal optical constants, bayes falls to 0.46.
+- **What this says.** Programming the width knob to a reflectance level is limited by the readout physics and the grid. A better model cannot fix it, but a knob that makes R smooth and monotone could. Sections 16–17 look for one.
+
+## 16. What sets the shape of a partial state (`partial_shape.py`)
+
+Section 10 found two shapes of partial state: a buried amorphous layer under a crystalline top, or a lateral stripe. Section 14 tied the buried layer to a reflectance that is not monotone in X. This section asks which knob gives which shape, and why.
+
+**The knob decides the shape** (`readout.py knob` re-runs the pulse-knob states of Section 10 with spectra, `readout.py compare`).
+- Layered share: the share of switched columns that keep crystal above amorphous.
+- Readout error: the two-point X error at 1550 nm on partial states (0.1 < X < 0.9).
+
+| knob | states (partial) | layered share, median | readout error > 0.1, by thickness 50–100 / 100–200 / 200–400 nm |
+|---|---|---|---|
+| width (end time at 1.15 × onset) | 2474 (1289) | 1.00 | 66 % / 83 % / 93 % |
+| amplitude, 2 µs pulse | 5108 (4096) | 1.00 | 88 % / 92 % / 92 % |
+| amplitude, 20 µs pulse | 3547 (2249) | 0.33 | **11 %** / 46 % / 81 % |
+
+- Only a long pulse whose amplitude sets the level gives stripes, and only in thin films. There, the readout error falls to 11 %.
+- Under the 20 µs amplitude knob, the median device's layered share is 0.09 at 50–100 nm, 0.26 at 100–200 nm and 0.54 at 200–400 nm.
+
+**No single material constant causes the layering.**
+- *Across devices.* Among films ≥ 150 nm under the 20 µs knob (n = 55), the layered share rises with the SiN cap thickness (rank correlation +0.35) and the BOX thickness (+0.31), and falls with the share of the heater the PCM covers (−0.37).
+  - It does not follow the liquid conductivity (−0.11), the enthalpy of fusion (+0.22) or the PCM interface conductance (−0.23); none of these is significant.
+  - A 20 nm cap lowers the median from 0.58 to 0.39.
+- *Interventions* (`partial_shape.py cause`). Six thick films (223–388 nm, caps 20–869 nm), each layered at baseline, are changed one parameter at a time. The 20 µs amplitude is searched for mean X ≈ 0.5 (|X − 0.5| < 0.08). Medians over the six:
+
+| change | layered share | bottom-to-top peak ΔT at the centre |
+|---|---|---|
+| none | 0.98 | 14 K |
+| liquid conductivity 2 W/m/K (top of the sampled range) | 0.96 | 9 K |
+| SiN cap 20 nm | 0.96 | 8 K |
+| PCM interface conductance 1 GW/m²/K | 0.98 | 14 K |
+| BOX 1 µm | 0.98 | 12 K |
+| growth speed / 100 | 1.00 | 14 K |
+| enthalpy of fusion / 4 | 0.85 | 10 K |
+| liquid conductivity 10 W/m/K (outside the range) | 0.69 | 5 K |
+| all solid conductivities × 3 | 0.63 | 9 K |
+| cap 20 nm + liquid 2 W/m/K + interface 1 GW/m²/K | 0.61 | 4 K |
+| 40 µs pulse | 0.67 | 7.5 K |
+| 2 µs pulse | 1.00 | 169 K |
+
+- **The crystal on top never melted.** In the baseline layered columns, 69–100 % of the remaining crystal never exceeded the melting window. The layer is not regrowth on cooling, and slowing growth 100-fold changes nothing.
+- **Within the sampled ranges, no constant removes the layering.** One device stays fully layered under every change. Only changes outside the plausible ranges, or a 40 µs pulse, bring the median down to 0.6–0.7.
+- **The temperature drops are small.** The bottom-to-top drop at the centre is 11–44 K at baseline (median 14 K), and the interventions bring it down to 1.5–8 K. Hu-group finite-element models report 1–4 K (Zhang 2021; Popescu 2025). A film is still layered with a drop of 3 K (device 1019, liquid conductivity 10 W/m/K: 68 % of columns layered).
+
+**What decides it: the orientation of the melting isotherm.**
+- A partial state forms where the melting isotherm cuts the film. The shape depends on how the two temperature drops across the switched part of the film compare:
+  - the lateral drop, from the centre of the switched region to its edge;
+  - the vertical drop, from the bottom of the film to its top.
+- With Λ = lateral drop / vertical drop:
+  - Λ ≪ 1: the isotherm is flat and the state is a buried layer;
+  - Λ ≫ 1: the isotherm is steep and the state is a stripe.
+- `partial_shape.py cause --iso` adds 40 devices (every third test device) at 20 µs and at 2 µs to the interventions: 430 partial states.
+
+| Λ (from the run itself) | states | layered share, mean |
+|---|---|---|
+| < 0.5 | 126 | 0.96 |
+| 0.5–1 | 110 | 0.97 |
+| 1–2 | 63 | 0.59 |
+| 2–5 | 32 | 0.40 |
+| 5–20 | 30 | 0.23 |
+| > 20 | 22 | 0.14 |
+
+- **Λ predicts the shape.** Rank correlation with the layered share: −0.85 for the 20 µs states (n = 130), −0.75 for the interventions (n = 171).
+- **The vertical drop is what changes.** The lateral drop over the switched region is 5–8 K at 20 µs whatever the thickness, while the vertical drop changes with thickness and pulse length:
+
+| pulse | thickness | vertical drop | lateral drop | Λ | layered share |
+|---|---|---|---|---|---|
+| 20 µs | 50–100 nm | 0.6 K | 7.5 K | 9.4 | 0.11 |
+| 20 µs | 100–200 nm | 2.5 K | 5.1 K | 1.6 | 0.40 |
+| 20 µs | 200–400 nm | 9.5 K | 8.2 K | 0.8 | 1.00 |
+| 2 µs | 50–100 nm | 18 K | 8.0 K | 0.35 | 1.00 |
+| 2 µs | 200–400 nm | 147 K | 32 K | 0.22 | 1.00 |
+
+**A design check without phase-change physics** (`partial_shape.py linear`).
+- The Λ above uses the melted region of the run itself. Λ_lin needs only heat conduction: one sub-melt pulse of the same width at 0.9 × onset, with no state change. It is the lateral drop of the bottom temperature from the centre to half the PCM half-width, divided by the vertical drop at the centre.
+- Λ_lin predicts the device's median layered share with rank correlation −0.69 at 20 µs (46 devices) and −0.61 over all 152 runs.
+- It is weaker on the interventions (−0.35), because the enthalpy of fusion and the liquid conductivity do not enter a sub-melt simulation.
+- When Λ_lin < 0.5, the mean layered share is 0.93.
+
+**Relation to the literature.**
+- Hu-group finite-element models give small through-thickness gradients: about 4 K across 250 nm of GSST at 5 µs for partial crystallization (Zhang 2021), and about 1 K across 180 nm at 15 µs (Popescu 2025). Aryana 2023, with the enthalpy of fusion and the heat-capacity step, gives about 104 K.
+- The analysis here says a small gradient does not rule out layering. On a 200 µm-wide heater, the lateral profile is flat over most of the film, so even a 1–4 K vertical drop exceeds the lateral one.
+- This is consistent with Popescu's cross-sectional STEM: crystals remain at the top of 180 nm GSST after a 15 µs amorphizing pulse, and a 30 µs pulse amorphizes almost all of it. Popescu attributes the residual crystals to incongruent melting. Here a congruently melting film forms the same geometry.
+- The simulator has no composition and no incongruent melting, so it cannot say which explanation holds on real devices.
+
+## 17. The 20 µs amplitude knob: readout gain, not a programming gain (`knob_tolerance.py`)
+
+Section 16 says thin films under a long pulse switch as lateral stripes, and their reflectance is then nearly monotone. This section asks whether that makes reflectance levels easier to program.
+
+**Truth.**
+- `readout.py knob --knob grid_amp_20us` simulates every amplitude of the 20 µs knob on the 120 test devices: 151 points, 1.00–1.38 × the nominal 20 µs onset in 0.25 % steps, 18,120 simulations in 65 min at 24 workers.
+- The same 112 devices pass the contrast cut on both knobs.
+
+**On their grids, the amplitude knob looks much easier:**
+
+| | width knob (0.1 µs grid) | amplitude knob (0.25 % grid) |
+|---|---|---|
+| reflectance targets reachable on the grid | 73 % | 96 % |
+| hit window, median, in grid points | 1 | 4 |
+| largest one-step change in R / contrast, median (50–100 / 100–200 / 200–400 nm) | 0.35 / 0.29 / 0.39 | 0.15 / 0.19 / 0.22 |
+| share of R's travel that runs backwards, median (same bins) | 0.02 / 0.19 / 0.31 | 0.01 / 0.09 / 0.27 |
+| perfect model: ≤ 8 trials / mean trials | 0.68 / 3.5 | 0.94 / 1.5 |
+| bisect0 (no model): ≤ 8 / mean | 0.64 / 5.7 | 0.84 / 4.9 |
+| step0 (NEO-PGA-style): ≤ 8 / mean | 0.63 / 6.2 | 0.83 / 4.7 |
+
+**Most of that comes from the grid, not the knob.**
+- The width grid's step is 2.0 % of the end time at the targets; the amplitude grid's is 0.22 %, nine times finer.
+- Measured as a fraction of the knob value, the amplitude knob's windows are narrower:
+
+| hit window / knob value, median | width knob | amplitude knob |
+|---|---|---|
+| reflectance target (±10 % of contrast) | 1.9 % | 0.78 % |
+| X target (±0.1) | 4.6 % | 1.05 % |
+
+- Neither grid is a hardware limit: generators set width to nanoseconds and amplitude to millivolts.
+- What limits a real loop is drift in the delivered power (contact and heater resistance, supply). So the fair comparison is the relative power error each knob tolerates:
+  - **Width knob:** each device is re-simulated at the grid end time nearest each target, with power × (1 ± 1 %); 1100 simulations.
+  - **Amplitude knob:** the knob is the power.
+
+| tolerated power error (full window), median [p25] | width knob | amplitude knob | ratio |
+|---|---|---|---|
+| reflectance targets, 50–100 nm | 1.02 % [0.67] | 0.84 % [0.59] | 0.88 |
+| reflectance targets, 200–400 nm | 0.98 % [0.66] | 0.75 % [0.46] | 0.69 |
+| reflectance targets, all | 0.99 % [0.67] | 0.78 % [0.51] | 0.79 |
+| X targets, all | 2.2 % [1.38] | 1.0 % [0.71] | 0.46 |
+
+- **The amplitude knob is the more sensitive one.** On the width knob, a 1 % power error moves a reflectance level by about the width of its window; on the amplitude knob, by more than its window. The gap is largest in thick films and for X targets.
+- **Either knob needs the delivered power to stay within about 1 %** for a reflectance level at ±10 % of the contrast. Heater resistance drifts with cycling, so verifying after each write is unavoidable on either knob.
+
+**Programming with the model on the amplitude grid.** The 0.25 % grid resolves the windows (0.78 % median), so this is a fair test of model-based programming against a reflectance readout.
+
+- **Model error.** On the amplitude grid, the hybrid model's error (whole grid) is 0.020 in R with the true code and 0.022 with z = 0, against 0.007 and 0.013 on the width grid. In X it is 0.055 and 0.062, against 0.016 and 0.031.
+- 20 µs lies at the edge of the training pulses (single pulses of 0.3–20 µs).
+
+| strategy (amplitude knob) | R target: ≤ 3 | R target: ≤ 8 | R target: mean | X target: ≤ 3 | X target: mean |
+|---|---|---|---|---|---|
+| bayes | 0.47 | 0.72 | 4.77 | **0.73** | **2.91** |
+| shift | 0.49 | 0.77 | 4.55 | 0.66 | 3.34 |
+| bisect (model's first pulse) | 0.42 | 0.84 | 4.57 | 0.61 | 3.15 |
+| bisect0 (no model) | 0.38 | 0.85 | 4.85 | 0.49 | 3.79 |
+| step0 (NEO-PGA-style) | 0.39 | 0.83 | 4.76 | 0.56 | 3.50 |
+| *true material: bisect / shift* | 0.51 / 0.53 | 0.86 / 0.78 | 4.08 / 4.41 | | |
+| *perfect model: bayes* | 0.94 | 0.94 | 1.52 | 0.98 | 1.16 |
+
+- **X readout: the model still helps.** Bayes needs 2.91 trials against 3.50 for the NEO-PGA-style heuristic: 0.6 fewer here, 1.15 fewer on the width knob.
+- **Reflectance readout: the model does not help.** All strategies need 4.6–4.9 trials, and Bayes stops wrongly on 10 % of targets. A perfect model would need 1.5.
+- **The gap is model accuracy.** The model's R error (0.02) is the size of the tolerance (0.1 × contrast, a median of about 0.02). With the true material code, bisect improves only to 4.08: the predicted map is the problem, more than the inferred code.
+- Bayes with the true code alone (one curve, nothing to reweight) fails, so that row is left out.
+
+**How accurate must the model be?**
+- `optical_program.py --alpha_scan` shrinks the model's error toward the truth: every curve becomes truth + α (model − truth).
+- The model's uncertainty widths shrink with it (σ_m = max(0.005, α · 0.02), σ_lik = max(0.01, α · 0.03)).
+- Mean trials to a reflectance level (5 seeds):
+
+| α | R error, amplitude grid | bayes, amplitude knob | R error, width grid | bayes, width knob |
+|---|---|---|---|---|
+| 1 (this model) | 0.023 | 4.77 | 0.013 | 5.80 |
+| 0.75 | 0.017 | 3.90 | 0.010 | 5.11 |
+| 0.5 | 0.011 | 3.11 | 0.006 | 4.48 |
+| 0.25 | 0.006 | 2.20 | 0.003 | 3.96 |
+| 0.1 | 0.002 | 1.56 | 0.001 | 3.63 |
+| 0 (truth) | 0 | 1.52 | 0 | 3.52 |
+| no model (bisect0 / step0) | | 4.85 / 4.76 | | 5.75 / 6.25 |
+
+- **The requirement.** On the amplitude knob, halving the model's reflectance error (to about 0.01) saves 1.7 trials per level against model-free search (35 %); quartering it saves 2.6 (55 %). For every α < 1, Bayes is the best strategy.
+- **On the width knob, the grid caps the gain.** Even the truth needs 3.5 trials there, because 27 % of targets fall between grid points.
+
+**What holds and what does not.**
+- *Holds:* in thin films, the long-pulse amplitude knob gives stripe states with a nearly monotone reflectance, and a two-point reading estimates X (error > 0.1 on 11 % of partial states, against 66 % for the width knob; Section 16). This does not depend on the grid.
+- *Does not hold:* "the amplitude knob makes reflectance levels easier to program". The width knob on a grid as fine as its windows (about 0.5 % steps, 25 ns at 5 µs) should reach as many targets and tolerates more power drift. That is not yet simulated: a width truth grid at 25 ns steps means about 65,000 simulations, or about 16,000 restricted to each device's transition.
+
+## 18. Problems found while running, and their fixes
 
 - **Drive amplitude missing in the design task.** The drive is normalized per event, and the first design runs did not get log V_max and log P_max. They predicted the pulse shape without its height and lost to the linear model (128 K peak-T error). The amplitude is now part of the static input for every task.
 - **Checkpoint selection on the NLL.** Validation NLL exploded as the network grew overconfident on unseen devices, so the selected checkpoint came from step ~4000. Selection now uses the MAE of the predicted mean.
 - **Early task without a dense loss and without X0.** The first early runs trained only the end-of-sequence heads. The gradient had to cross hundreds of zero-input steps, and the network ignored the observations: identical results at every f. These runs also hid the initial map, which for the 58 % unchanged events is the answer. The early task now gets the initial map and the full trace loss, and reports the forecast error after the observation point.
 
-## 15. Caveats and next steps
+## 19. Caveats and next steps
 
 - **One seed, and training not converged.** Validation loss still falls at 20,000 steps; differences below ~10 % between configurations are not resolved.
 - **The simulator is only partly calibrated** (`CALIBRATION.md`).
@@ -512,7 +783,12 @@ Differences in mean trials, paired over the 120 devices × 3 levels (95 % bootst
 - **Calibration pulses.** The history in Section 7 is whatever the chain happened to contain. Designing a few pulses to measure the switching threshold, and testing how much they shorten the closed-loop timing error, is the next experiment.
 - **Sections 5–9 treat the heater TCR as hidden.** Section 12 retrains the early and multi-event models with it known, and Section 13 gives the amortized model single-device curves. Sections 8–9's closed-loop numbers are the TCR-hidden case. Still to do: train the history model on trial sequences (Section 9).
 - **The latent code is learned with the simulator's material parameters** (Section 13). Deployment needs none of them, but the decoder carries the simulator's physics: on real devices, any gap between simulator and device must be absorbed by the code fitted from readouts.
-- **The trial loops ignore readout noise and drift.** Readouts are exact simulated X values; a real loop reads reflectance (U-shaped in X, Section 1) with noise, and each SET–RESET cycle may change the device.
-- **Optical levels.** Section 10 found that partial states of equal mean X differ in shape (lateral stripe or buried layer). Whether a target *reflectance* is reachable and stable across knobs is untested.
+- **Drift is not modelled.** Sections 9–13 read exact X. Sections 15 and 17 read reflectance with 0.005 noise. No loop changes the device between trials, but each SET–RESET cycle may. Section 17 finds that a reflectance level tolerates only about 1 % drift in the delivered power on either knob.
+- **The model is not accurate enough for reflectance levels** (Sections 15 and 17). Its reflectance error (0.013 width, 0.023 amplitude) is the size of the target tolerance. Halving it would save about 1.7 trials per level on the 20 µs amplitude knob. The long-pulse regime sits at the edge of the training pulses, so the next model needs more data there, or must be trained on the readout itself.
+- **The width knob has not been tested on a grid that resolves its windows** (about 25 ns steps; Section 17).
+- **Partial-state shape** (Section 16):
+  - The interventions cover six thick devices.
+  - Λ uses the peak-temperature map of the run itself. Λ_lin, which needs no phase change, is a weaker predictor (rank correlation −0.69, against −0.85).
+  - The simulator has no composition, segregation or incongruent melting. It cannot tell whether real residual top crystals come from the isotherm geometry here or from Popescu's incongruent melting.
 - **Windows assume X falls monotonically with the knob** (true for all but 3–4 devices per amplitude knob) and are resolved only to the 0.1 µs or 0.25 % grid.
 - **Temperature intervals** need recalibration (66–69 % coverage at the 90 % level).

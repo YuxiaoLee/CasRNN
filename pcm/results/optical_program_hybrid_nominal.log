@@ -1,0 +1,8 @@
+model R(end time), true code: MAE 0.0396 (median 0.0220)
+model R(end time), z = 0: MAE 0.0440 (median 0.0223)
+devices kept: 112 of 120; targets reachable on the grid: 0.732 0.729 0.738 0.717 0.741
+strategy  hit<=1  <=2   <=3   <=4   <=8   mean trials (miss = 9)  wrong stops | reachable targets: <=8, mean
+bisect    0.11  0.16  0.25  0.35  0.56   6.17 (median 7)   0.071   | 0.76  5.13
+shift     0.10  0.21  0.29  0.36  0.49   6.23 (median 9)   0.065   | 0.67  5.22
+bayes     0.10  0.22  0.30  0.37  0.46   6.25 (median 9)   0.073   | 0.63  5.24
+-> /home/yuxiao/Yuxiao Li/Cas_RNN/pcm/results/optical_program_latent_dz4_b0.001_s0_hybrid-nknom_R.json (6 s)

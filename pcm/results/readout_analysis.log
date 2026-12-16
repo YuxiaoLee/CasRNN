@@ -1,0 +1,20 @@
+2474 states on 120 devices; readout noise 0.005
+  1550 nm: travel backwards median 0.38, devices > 0.1 0.70, rho(t_pcm) +0.63; two-point X error > 0.1 by thickness 50-100 nm 0.25 100-200 nm 0.45 200-400 nm 0.60
+  camera band (mean): travel backwards median 0.67, devices > 0.1 0.93, rho(t_pcm) +0.56; two-point X error > 0.1 by thickness 50-100 nm 0.32 100-200 nm 0.53 200-400 nm 0.64
+  1550 nm                        |dX| > 0.2 read within 0.01: pairs 0.036, devices 0.67
+  camera band (mean)             |dX| > 0.2 read within 0.01: pairs 0.163, devices 0.91
+  1310 + 1550                    |dX| > 0.2 read within 0.01: pairs 0.001, devices 0.07
+  4 lasers 1310/1450/1550/1620   |dX| > 0.2 read within 0.01: pairs 0.000, devices 0.00
+  spectrometer 1260-1680         |dX| > 0.2 read within 0.01: pairs 0.000, devices 0.00
+  600-1700 nm                    |dX| > 0.2 read within 0.01: pairs 0.000, devices 0.00
+  1550 nm                        ref crystalline              |err| median 0.204, > 0.1 on 0.71 (0.15 < X < 0.85: 0.185, 0.74); > 0.1 by thickness 0.53 0.72 0.80
+  camera band (mean)             ref crystalline              |err| median 0.202, > 0.1 on 0.71 (0.15 < X < 0.85: 0.173, 0.70); > 0.1 by thickness 0.42 0.81 0.79
+  1310 + 1550                    ref crystalline              |err| median 0.164, > 0.1 on 0.64 (0.15 < X < 0.85: 0.167, 0.69); > 0.1 by thickness 0.47 0.66 0.71
+  4 lasers 1310/1450/1550/1620   ref crystalline              |err| median 0.117, > 0.1 on 0.55 (0.15 < X < 0.85: 0.139, 0.63); > 0.1 by thickness 0.40 0.56 0.61
+  spectrometer 1260-1680         ref crystalline              |err| median 0.101, > 0.1 on 0.51 (0.15 < X < 0.85: 0.105, 0.53); > 0.1 by thickness 0.44 0.53 0.53
+  600-1700 nm                    ref crystalline              |err| median 0.040, > 0.1 on 0.22 (0.15 < X < 0.85: 0.071, 0.36); > 0.1 by thickness 0.28 0.15 0.23
+  1550 nm                        ref crystalline + amorphous  |err| median 0.108, > 0.1 on 0.53 (0.15 < X < 0.85: 0.159, 0.68); > 0.1 by thickness 0.28 0.54 0.64
+  1310 + 1550                    ref crystalline + amorphous  |err| median 0.063, > 0.1 on 0.39 (0.15 < X < 0.85: 0.123, 0.58); > 0.1 by thickness 0.20 0.38 0.50
+  4 lasers 1310/1450/1550/1620   ref crystalline + amorphous  |err| median 0.044, > 0.1 on 0.32 (0.15 < X < 0.85: 0.110, 0.53); > 0.1 by thickness 0.14 0.30 0.43
+  spectrometer 1260-1680         ref crystalline + amorphous  |err| median 0.035, > 0.1 on 0.26 (0.15 < X < 0.85: 0.085, 0.45); > 0.1 by thickness 0.11 0.25 0.34
+-> /home/yuxiao/Yuxiao Li/Cas_RNN/pcm/results/readout_analysis.json

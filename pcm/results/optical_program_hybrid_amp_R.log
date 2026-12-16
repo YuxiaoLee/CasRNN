@@ -1,0 +1,25 @@
+model R(end time), true code: MAE 0.0202 (median 0.0001)
+model R(end time), z = 0: MAE 0.0222 (median 0.0001)
+devices kept: 112 of 120; targets reachable on the grid: 0.967 0.958 0.967 0.949 0.955
+[model]
+strategy  hit<=1  <=2   <=3   <=4   <=8   mean trials (miss = 9)  wrong stops | reachable targets: <=8, mean
+bisect    0.12  0.26  0.42  0.55  0.84   4.57 (median 4)   0.064   | 0.87  4.39   [by thickness <=8: 50-100 nm 0.87 100-200 nm 0.83 200-400 nm 0.82]
+shift     0.12  0.35  0.49  0.60  0.77   4.55 (median 4)   0.079   | 0.80  4.36   [by thickness <=8: 50-100 nm 0.83 100-200 nm 0.73 200-400 nm 0.74]
+bayes     0.12  0.30  0.47  0.59  0.72   4.77 (median 4)   0.102   | 0.75  4.59   [by thickness <=8: 50-100 nm 0.78 100-200 nm 0.69 200-400 nm 0.69]
+bisect0   0.10  0.23  0.38  0.49  0.85   4.85 (median 5)   0.072   | 0.88  4.68   [by thickness <=8: 50-100 nm 0.90 100-200 nm 0.83 200-400 nm 0.82]
+step0     0.10  0.22  0.39  0.53  0.83   4.76 (median 4)   0.074   | 0.86  4.58   [by thickness <=8: 50-100 nm 0.86 100-200 nm 0.82 200-400 nm 0.81]
+[true material]
+strategy  hit<=1  <=2   <=3   <=4   <=8   mean trials (miss = 9)  wrong stops | reachable targets: <=8, mean
+bisect    0.14  0.33  0.51  0.65  0.86   4.08 (median 3)   0.083   | 0.89  3.87   [by thickness <=8: 50-100 nm 0.86 100-200 nm 0.84 200-400 nm 0.87]
+shift     0.14  0.36  0.53  0.61  0.78   4.41 (median 3)   0.102   | 0.81  4.21   [by thickness <=8: 50-100 nm 0.82 100-200 nm 0.74 200-400 nm 0.77]
+bayes     0.14  0.18  0.21  0.23  0.33   7.03 (median 9)   0.073   | 0.35  6.95   [by thickness <=8: 50-100 nm 0.33 100-200 nm 0.32 200-400 nm 0.34]
+bisect0   0.11  0.24  0.38  0.48  0.84   4.86 (median 5)   0.081   | 0.88  4.69   [by thickness <=8: 50-100 nm 0.87 100-200 nm 0.82 200-400 nm 0.84]
+step0     0.11  0.23  0.39  0.53  0.83   4.72 (median 4)   0.077   | 0.86  4.54   [by thickness <=8: 50-100 nm 0.85 100-200 nm 0.83 200-400 nm 0.81]
+[perfect model]
+strategy  hit<=1  <=2   <=3   <=4   <=8   mean trials (miss = 9)  wrong stops | reachable targets: <=8, mean
+bisect    0.91  0.92  0.92  0.93  0.93   1.59 (median 1)   0.009   | 0.97  1.28   [by thickness <=8: 50-100 nm 0.94 100-200 nm 0.91 200-400 nm 0.94]
+shift     0.92  0.93  0.93  0.93  0.93   1.55 (median 1)   0.020   | 0.97  1.24   [by thickness <=8: 50-100 nm 0.94 100-200 nm 0.91 200-400 nm 0.94]
+bayes     0.92  0.93  0.94  0.94  0.94   1.52 (median 1)   0.011   | 0.98  1.20   [by thickness <=8: 50-100 nm 0.95 100-200 nm 0.92 200-400 nm 0.95]
+bisect0   0.11  0.23  0.37  0.49  0.84   4.89 (median 5)   0.081   | 0.88  4.72   [by thickness <=8: 50-100 nm 0.88 100-200 nm 0.83 200-400 nm 0.82]
+step0     0.11  0.22  0.38  0.53  0.83   4.74 (median 4)   0.080   | 0.87  4.56   [by thickness <=8: 50-100 nm 0.86 100-200 nm 0.83 200-400 nm 0.81]
+-> /home/yuxiao/Yuxiao Li/Cas_RNN/pcm/results/optical_program_latent_dz4_b0.001_s0_hybrid_amp_20us_R.json (7 s)

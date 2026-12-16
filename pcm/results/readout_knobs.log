@@ -1,0 +1,9 @@
+width    : 2474 states (1289 partial); layered share of switched columns, median 1.00
+   1550 nm     non-monotone on 0.70 of 120 devices (travel backwards median 0.38); two-point X error on partial states: median 0.276, > 0.1 on 0.86 [50-100 nm 0.66 100-200 nm 0.83 200-400 nm 0.93]
+   camera band non-monotone on 0.93 of 120 devices (travel backwards median 0.67); two-point X error on partial states: median 0.346, > 0.1 on 0.92 [50-100 nm 0.82 100-200 nm 0.96 200-400 nm 0.93]
+amp_20us : 3547 states (2249 partial); layered share of switched columns, median 0.33
+   1550 nm     non-monotone on 0.52 of 120 devices (travel backwards median 0.13); two-point X error on partial states: median 0.114, > 0.1 on 0.52 [50-100 nm 0.11 100-200 nm 0.46 200-400 nm 0.81]
+   camera band non-monotone on 0.86 of 120 devices (travel backwards median 0.46); two-point X error on partial states: median 0.147, > 0.1 on 0.61 [50-100 nm 0.21 100-200 nm 0.72 200-400 nm 0.78]
+amp_2us  : 5108 states (4096 partial); layered share of switched columns, median 1.00
+   1550 nm     non-monotone on 0.72 of 120 devices (travel backwards median 0.42); two-point X error on partial states: median 0.291, > 0.1 on 0.91 [50-100 nm 0.88 100-200 nm 0.92 200-400 nm 0.92]
+   camera band non-monotone on 0.93 of 120 devices (travel backwards median 0.68); two-point X error on partial states: median 0.390, > 0.1 on 0.96 [50-100 nm 0.97 100-200 nm 0.98 200-400 nm 0.93]
