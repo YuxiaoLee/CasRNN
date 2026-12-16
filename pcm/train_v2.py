@@ -109,11 +109,14 @@ class V2Data:
         self.idx = dict(train=np.nonzero(split < 8)[0], val=np.nonzero(split == 8)[0], test=np.nonzero(split == 9)[0])
         self.n, self.device = n, dev
 
-    def finalize(self, train_idx):
-        """z-score parameters and extras on the training split, then move everything to the GPU."""
-        mu, sd = self.tparams[train_idx].mean(0), self.tparams[train_idx].std(0) + 1e-9
+    def finalize(self, train_idx, ref=None):
+        """z-score parameters and extras on the training split, then move everything to the GPU.
+        ref: another V2Data whose training split sets the statistics instead (a model trained on a
+        supplemented dataset then sees the inputs closed_loop.Plans builds from dataset v2)."""
+        src, ti = (self, train_idx) if ref is None else (ref, ref.idx["train"])
+        mu, sd = src.tparams[ti].mean(0), src.tparams[ti].std(0) + 1e-9
         self.params = ((self.tparams - mu) / sd).astype(np.float32)
-        mu, sd = self.extra[train_idx].mean(0), self.extra[train_idx].std(0) + 1e-9
+        mu, sd = src.extra[ti].mean(0), src.extra[ti].std(0) + 1e-9
         self.extra_n = ((self.extra - mu) / sd).astype(np.float32)
         g = lambda a: torch.tensor(np.asarray(a), device=self.device)
         for k in ("drive", "trace", "params", "extra_n", "X0", "Xf", "Tpeak", "tabove", "fin", "risk"):
@@ -200,7 +203,10 @@ class GRUNet(nn.Module):
         z = self.inp(torch.cat([x, e[:, None].expand(-1, x.shape[1], -1)], -1))
         hs, _ = self.gru(z, h0)
         out = dict(trace=self.trace_head(torch.cat([hs, e[:, None].expand(-1, x.shape[1], -1)], -1)))
-        summ = torch.cat([hs[:, -1], e] + ([X0] if self.x0_known else []), -1)
+        return self.finish(torch.cat([hs[:, -1], e] + ([X0] if self.x0_known else []), -1), X0, out)
+
+    def finish(self, summ, X0, out):
+        """The final outputs (maps, scalars, risk) from the summary vector; shared with train_latent.StaticNet."""
         o = torch.split(self.fin(summ), list(self.sizes.values()), -1)
         o = dict(zip(self.sizes, o))
         if self.x0_known and self.head_kind == "anchored":

@@ -17,6 +17,8 @@ Every strategy starts from the same first pulse, the end time with the highest p
   bayes   K code draws, reweighted by N(readout; R_k(w), sig_lik^2 + sig_read^2); the next pulse is the
           untried end time with the highest posterior chance of a hit (each draw's chance is smoothed by
           sig_m, the model's own error)
+--levels shared (the default) programs a device's three levels in turn and keeps every reading and the bayes
+weights (run_loops); --levels independent starts each level from scratch, as the results before 2026-12-16.
 A loop stops when a readout is within tolerance. A stop counts as a hit only if the true R is within
 tolerance; a wrong stop counts as a miss, as does no stop within 8 pulses (scored as 9).
 --bounds adds two references with the same loops: the model's curve for the true material code (one draw),
@@ -39,7 +41,7 @@ come from `readout.py knob --knob grid_amp_20us`.
 
 Usage: taskset -c 0-7,12-31 python -u optical_program.py --ck latent_dz4_b0.001_s0 --curves hybrid [--target R|X]
                                                          [--knob width|amp_20us]
-Writes results/optical_program_<tag>_<target>.json; model curves are cached in
+Writes results/optical_program_<tag>_<target>[_shared].json; model curves are cached in
 data/closed_loop/optical_curves_<n>_<tag>.npz, with tag <ck> or <ck>_hybrid[-nknom].
 """
 from __future__ import annotations
@@ -257,9 +259,15 @@ def shift_pick(curve, trials, target, tried):
     return None if np.isinf(gap.min()) else int(gap.argmin())
 
 
-def run_loops(y_true, y_plug, y_draw, targets, tol, ref, sig_m, sig_lik, sig_read, rng, first0):
+def run_loops(y_true, y_plug, y_draw, targets, tol, ref, sig_m, sig_lik, sig_read, rng, first0, shared=False):
     """y_true (n, NE) true responses; targets/tol (n, L); ref (n, 2) the readings that define p for bisect;
     first0 (n, L) the lookup-table first pulse of the model-free strategies.
+    shared: the levels of a device are programmed one after another, and every strategy keeps what it has seen
+    on the device. Each trial starts from the crystalline film, so a reading taken for one level is a reading
+    of the curve the next level needs. A level starts on a past end time whose reading already hit the new
+    target, if there is one; otherwise bisect / bisect0 start inside the bracket that all readings give, shift
+    fits its shift to all readings, bayes keeps its weights and step0 starts from its last end time.
+    Without it every level starts from scratch.
     Returns n_trials (S, n, L) with 9 for a miss, and the share of wrong stops per strategy."""
     n, L = targets.shape
     K, N = y_draw.shape[1], y_true.shape[1]
@@ -268,18 +276,38 @@ def run_loops(y_true, y_plug, y_draw, targets, tol, ref, sig_m, sig_lik, sig_rea
     sig, sig_l = np.hypot(sig_m, sig_read), np.hypot(sig_lik, sig_read)
     prog = lambda y, d: 1 - (y - ref[d, 0]) / (ref[d, 1] - ref[d, 0])   # plays X for bisect: 1 at R_c, 0 at R_e
     for d in range(n):
+        hist = {s: [] for s in STRATS}             # (end time, reading) of every trial on the device
+        logw = {s: np.zeros(K) for s in STRATS}
         for j in range(L):
             tg, tl = targets[d, j], tol[d, j]
-            first = int((p_hit(y_draw[d], tg, tl, sig).mean(0)).argmax())
+            ph = p_hit(y_draw[d], tg, tl, sig)
             for si, s in enumerate(STRATS):
-                trials, tried, logw = [], set(), np.zeros(K)
-                w = int(first0[d, j]) if s.endswith("0") else first
-                delta, last = STEP0, 0
+                if not shared:
+                    hist[s], logw[s] = [], np.zeros(K)
+                H, lw = hist[s], logw[s]
+                first = int((np.exp(lw - lw.max())[:, None] * ph).sum(0).argmax())
+                past_hit = [ww for ww, rr in H if abs(rr - tg) <= tl]
+                if past_hit:
+                    w = past_hit[-1]
+                elif s == "step0" and H:
+                    w = H[-1][0]
+                elif s == "shift" and H:
+                    w = shift_pick(y_plug[d], H, tg, set())
+                elif s in ("bisect", "bisect0"):
+                    w = first if s == "bisect" else int(first0[d, j])
+                    if H:
+                        lo, hi = PV.bracket([(ww, prog(rr, d)) for ww, rr in H], prog(tg, d))
+                        hi = min(hi, N)
+                        if hi - lo > 1:
+                            w = min(max(w, lo + 1), hi - 1)
+                else:
+                    w = int(first0[d, j]) if s.endswith("0") else first
+                tried, delta, last = set(), STEP0, 0
                 for t in range(MAX_TRIALS):
                     r = y_true[d, w] + rng.normal(0, sig_read)
-                    trials.append((w, r))
+                    H.append((w, r))
                     tried.add(w)
-                    logw += -0.5 * ((r - y_draw[d, :, w]) / sig_l) ** 2
+                    lw += -0.5 * ((r - y_draw[d, :, w]) / sig_l) ** 2
                     if abs(r - tg) <= tl:
                         if abs(y_true[d, w] - tg) <= tl:
                             out[si, d, j] = t + 1
@@ -287,11 +315,11 @@ def run_loops(y_true, y_plug, y_draw, targets, tol, ref, sig_m, sig_lik, sig_rea
                             wrong[si] += 1
                         break
                     if s in ("bisect", "bisect0"):
-                        w = PV.pick_bisect([(ww, prog(rr, d)) for ww, rr in trials], prog(tg, d))
+                        w = PV.pick_bisect([(ww, prog(rr, d)) for ww, rr in H], prog(tg, d))
                         if w is not None and w >= N:           # the end of the grid
                             w = N - 1 if N - 1 not in tried else None
                     elif s == "shift":
-                        w = shift_pick(y_plug[d], trials, tg, tried)
+                        w = shift_pick(y_plug[d], H, tg, tried)
                     elif s == "step0":
                         want = 1 if prog(r, d) > prog(tg, d) else -1     # still too crystalline: stronger
                         if last and want != last:
@@ -303,8 +331,8 @@ def run_loops(y_true, y_plug, y_draw, targets, tol, ref, sig_m, sig_lik, sig_rea
                         if w in tried:
                             w = None
                     else:
-                        wt = np.exp(logw - logw.max())
-                        p = (wt[:, None] * p_hit(y_draw[d], tg, tl, sig)).sum(0) / wt.sum()
+                        wt = np.exp(lw - lw.max())
+                        p = (wt[:, None] * ph).sum(0) / wt.sum()
                         p[list(tried)] = -1
                         w = int(p.argmax()) if p.max() > 0 else None
                     if w is None:
@@ -327,6 +355,8 @@ def main():
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--knob", default="width", help="width or amp_20us")
     ap.add_argument("--bounds", action="store_true")
+    ap.add_argument("--levels", choices=("shared", "independent"), default="shared",
+                    help="shared: a device's levels are programmed in turn and keep its readings (run_loops)")
     ap.add_argument("--alpha_scan", action="store_true",
                     help="also run the model with its error scaled: truth + alpha (model - truth), alpha < 1")
     args = ap.parse_args()
@@ -349,7 +379,7 @@ def main():
     Rc_true = c["Rc"][::NG, np.argmin(np.abs(c["lam"] - 1550e-9))]
     keep = np.ones(n, bool) if args.target == "X" else np.abs(R_true[:, -1] - Rc_true) >= args.min_contrast
     rows, res = [], dict(ck=args.ck, curves=args.curves, nk=args.nk, knob=args.knob, target=args.target, devices=n, draws=args.draws, sig_m=sig_m, sig_lik=sig_lik,
-                         sig_read=sig_read, seeds=args.seeds, levels=LEVELS, devices_kept=int(keep.sum()))
+                         sig_read=sig_read, seeds=args.seeds, levels=LEVELS, level_protocol=args.levels, devices_kept=int(keep.sum()))
     # model error of each curve kind against the truth, over the grid
     for name, m in (("true code", m_true), ("z = 0", m_plug)):
         e = np.abs(m[..., k] - y_true)
@@ -391,7 +421,7 @@ def main():
             tol = 0.1 * np.abs(Re - Rc)[:, None].repeat(len(LEVELS), 1)
         for name, (plug, draw, sm, sl) in models.items():
             nt, wr = run_loops(y_true[keep], plug[keep], draw[keep], targets[keep], tol[keep], ref[keep], sm, sl,
-                               sig_read, np.random.default_rng(1000 + seed), first0)
+                               sig_read, np.random.default_rng(1000 + seed), first0, args.levels == "shared")
             runs[name][0].append(nt)
             runs[name][1].append(wr)
         # oracle: is the target reachable at any end time on the grid?
@@ -431,7 +461,7 @@ def main():
         res["per_target"] = {s: np.stack([t[si] for t in trials_all]).tolist() for si, s in enumerate(STRATS)}
       else:
         res["bounds"][name] = rows
-    path = os.path.join(HERE, "results", f"optical_program_{tag}_{args.target}.json")
+    path = os.path.join(HERE, "results", f"optical_program_{tag}_{args.target}" + ("_shared" if args.levels == "shared" else "") + ".json")
     json.dump(res, open(path, "w"), indent=1)
     print(f"-> {path} ({time.time() - t0:.0f} s)")
 

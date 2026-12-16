@@ -1,0 +1,37 @@
+  hybrid curves: 10 / 120 devices (250 s)
+  hybrid curves: 20 / 120 devices (539 s)
+  hybrid curves: 30 / 120 devices (749 s)
+  hybrid curves: 40 / 120 devices (898 s)
+  hybrid curves: 50 / 120 devices (1095 s)
+  hybrid curves: 60 / 120 devices (1294 s)
+  hybrid curves: 70 / 120 devices (1501 s)
+  hybrid curves: 80 / 120 devices (1642 s)
+  hybrid curves: 90 / 120 devices (1799 s)
+  hybrid curves: 100 / 120 devices (1945 s)
+  hybrid curves: 110 / 120 devices (2172 s)
+  hybrid curves: 120 / 120 devices (2358 s)
+model R(end time), true code: MAE 0.0078 (median 0.0000)
+model R(end time), z = 0: MAE 0.0183 (median 0.0000)
+devices kept: 112 of 120; targets reachable on the grid: 0.967 0.958 0.967 0.949 0.955
+[model]
+strategy  hit<=1  <=2   <=3   <=4   <=8   mean trials (miss = 9)  wrong stops | reachable targets: <=8, mean
+bisect    0.50  0.60  0.67  0.71  0.87   3.21 (median 2)   0.057   | 0.90  2.97   [by thickness <=8: 50-100 nm 0.91 100-200 nm 0.81 200-400 nm 0.88]
+shift     0.48  0.60  0.70  0.77  0.85   3.13 (median 2)   0.081   | 0.89  2.88   [by thickness <=8: 50-100 nm 0.89 100-200 nm 0.81 200-400 nm 0.86]
+bayes     0.43  0.59  0.69  0.75  0.81   3.34 (median 2)   0.073   | 0.85  3.10   [by thickness <=8: 50-100 nm 0.85 100-200 nm 0.77 200-400 nm 0.83]
+bisect0   0.39  0.52  0.60  0.68  0.86   3.55 (median 2)   0.063   | 0.90  3.32   [by thickness <=8: 50-100 nm 0.89 100-200 nm 0.83 200-400 nm 0.87]
+step0     0.28  0.45  0.60  0.66  0.86   3.75 (median 3)   0.072   | 0.90  3.53   [by thickness <=8: 50-100 nm 0.89 100-200 nm 0.83 200-400 nm 0.88]
+[true material]
+strategy  hit<=1  <=2   <=3   <=4   <=8   mean trials (miss = 9)  wrong stops | reachable targets: <=8, mean
+bisect    0.53  0.66  0.76  0.82  0.88   2.75 (median 1)   0.058   | 0.92  2.49   [by thickness <=8: 50-100 nm 0.89 100-200 nm 0.89 200-400 nm 0.87]
+shift     0.53  0.71  0.80  0.83  0.87   2.67 (median 1)   0.074   | 0.91  2.41   [by thickness <=8: 50-100 nm 0.89 100-200 nm 0.84 200-400 nm 0.89]
+bayes     0.45  0.54  0.58  0.62  0.73   4.00 (median 2)   0.083   | 0.76  3.79   [by thickness <=8: 50-100 nm 0.78 100-200 nm 0.69 200-400 nm 0.74]
+bisect0   0.40  0.53  0.60  0.67  0.86   3.55 (median 2)   0.065   | 0.90  3.32   [by thickness <=8: 50-100 nm 0.90 100-200 nm 0.84 200-400 nm 0.85]
+step0     0.28  0.44  0.59  0.66  0.86   3.77 (median 3)   0.074   | 0.90  3.55   [by thickness <=8: 50-100 nm 0.88 100-200 nm 0.84 200-400 nm 0.87]
+[perfect model]
+strategy  hit<=1  <=2   <=3   <=4   <=8   mean trials (miss = 9)  wrong stops | reachable targets: <=8, mean
+bisect    0.91  0.91  0.92  0.92  0.93   1.61 (median 1)   0.017   | 0.97  1.30   [by thickness <=8: 50-100 nm 0.94 100-200 nm 0.91 200-400 nm 0.94]
+shift     0.89  0.93  0.93  0.94  0.94   1.57 (median 1)   0.020   | 0.98  1.25   [by thickness <=8: 50-100 nm 0.95 100-200 nm 0.92 200-400 nm 0.94]
+bayes     0.91  0.93  0.94  0.94  0.94   1.52 (median 1)   0.015   | 0.98  1.21   [by thickness <=8: 50-100 nm 0.94 100-200 nm 0.93 200-400 nm 0.95]
+bisect0   0.40  0.53  0.60  0.68  0.85   3.56 (median 2)   0.067   | 0.89  3.33   [by thickness <=8: 50-100 nm 0.89 100-200 nm 0.83 200-400 nm 0.85]
+step0     0.29  0.45  0.59  0.65  0.85   3.80 (median 3)   0.083   | 0.88  3.58   [by thickness <=8: 50-100 nm 0.87 100-200 nm 0.82 200-400 nm 0.85]
+-> /home/yuxiao/Yuxiao Li/Cas_RNN/pcm/results/optical_program_latent_dz4_b0.001_s1_static_long_hybrid_amp_20us_R_shared.json (2385 s)

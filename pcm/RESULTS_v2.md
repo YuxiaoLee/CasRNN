@@ -1,6 +1,6 @@
 # PCM switching: dataset v2 and three tasks
 
-Results as of 2026-12-10; Sections 14–17 were added on 2026-12-15. Runs are in `results/runs_v2.jsonl` (tag `v2a`) and `results/runs_chain.jsonl` (tag `c1`), one log per run in `results/logs_v2/` and `results/logs_chain/`; `python v2_table.py` prints the tables of Sections 3–7. The closed-loop study is in `results/closed_loop.json` and `results/closed_loop.log`. Sections 14–17 write `results/readout_*.json`, `results/optical_program_*.json`, `results/partial_shape_*.json` and `results/knob_tolerance.json`. Calibration of the simulator inputs is in `CALIBRATION.md`; the v1 study is in `RESULTS.md`. A literature check of Sections 14–17 is in `research_notes/novelty_partial_state_shape.md`.
+Results as of 2026-12-10; Sections 14–17 were added on 2026-12-15 and Section 18 on 2026-12-16. Runs are in `results/runs_v2.jsonl` (tag `v2a`) and `results/runs_chain.jsonl` (tag `c1`), one log per run in `results/logs_v2/` and `results/logs_chain/`; `python v2_table.py` prints the tables of Sections 3–7. The closed-loop study is in `results/closed_loop.json` and `results/closed_loop.log`. Sections 14–18 write `results/readout_*.json`, `results/optical_program_*.json`, `results/partial_shape_*.json` and `results/knob_tolerance.json`. Calibration of the simulator inputs is in `CALIBRATION.md`; the v1 study is in `RESULTS.md`. A literature check of Sections 14–17 is in `research_notes/novelty_partial_state_shape.md`.
 
 The survey in `reports/` found that predicting v1's fixed-device traces was not what experiments need. Hu's group and others measure one event at a time, know the device geometry but not its exact material state, and read the device out electrically and with a camera. v2 is built around three questions that follow from that:
 
@@ -765,15 +765,143 @@ Section 16 says thin films under a long pulse switch as lateral stripes, and the
 - *Holds:* in thin films, the long-pulse amplitude knob gives stripe states with a nearly monotone reflectance, and a two-point reading estimates X (error > 0.1 on 11 % of partial states, against 66 % for the width knob; Section 16). This does not depend on the grid.
 - *Does not hold:* "the amplitude knob makes reflectance levels easier to program". The width knob on a grid as fine as its windows (about 0.5 % steps, 25 ns at 5 µs) should reach as many targets and tolerates more power drift. That is not yet simulated: a width truth grid at 25 ns steps means about 65,000 simulations, or about 16,000 restricted to each device's transition.
 
-## 18. Problems found while running, and their fixes
+## 18. A stronger model for reflectance levels (`gen_long.py`, `train_latent.py`, `optical_program.py --levels`)
+
+Section 17 ended with the model's reflectance error (0.02 on the amplitude grid) as large as the target tolerance, and 20 µs at the edge of the training pulses. This section adds long-pulse training data and retrains. It also changes the programming protocol and adds two baselines: a library of measured curves, and a network without a time axis.
+
+**Long-pulse data (`gen_long.py`).**
+- Only training and validation chains (chain % 10 ≤ 8). No test device is simulated.
+- Each chain gets 8 single pulses, each from the crystalline film:
+  - width 10–34 µs, in 0.1 µs steps;
+  - amplitude 1.00–1.35 × the onset of the *nominal* material at that width.
+- Because the amplitude is set from the nominal onset, the drive carries no information about the device's hidden parameters. Sampling near each device's own transition would have been more efficient, but it would leak the material through the drive (Section 20).
+- 25,200 events on 3,150 chains, 66 min at 24 workers:
+  - 30 % leave the film unchanged;
+  - 18 % end partial (0.1 < X_f < 0.9);
+  - 47 % fully amorphize.
+- Merged with dataset v2, that makes 46,200 events (`data/v2_long/pcm_switch_v2long.npz`).
+- The inputs are still z-scored on v2's training split (`V2Data.finalize(ref=)`), so the checkpoints read the same inputs the programming code builds.
+
+**Retraining.**
+- The latent model of Section 13 (dz 4, β 10⁻³), trained for 40,000 steps on the merged data.
+- A control trains for 40,000 steps on v2 alone, to separate the effect of the data from that of training time.
+- Test events of dataset v2 (3 seeds where given, mean ± s.d.):
+
+| model | X map, code known | X map, z = 0 | mean X of switched events, code known | GSST peak T (K) | heater peak T (K) | melt fraction |
+|---|---|---|---|---|---|---|
+| Section 13 (v2, 20k steps) | 0.0134 | 0.0269 | 0.026 | 9.9 | 9.8 | 0.020 |
+| v2, 40k steps (control) | 0.0135 | 0.0272 | 0.027 | 10.2 | 10.1 | 0.022 |
+| v2 + long, 40k steps | 0.0122 ± 0.0002 | 0.0270 ± 0.0002 | 0.025 | 11.0 ± 0.1 | 10.6 ± 0.2 | 0.018 |
+| v2 + long, static network (below) | 0.0205 ± 0.0008 | 0.0323 ± 0.0007 | 0.044 | 20.4 ± 0.2 | 20.7 ± 0.3 | 0.043 |
+
+On v2's own events, the long pulses change little. On the knobs they were meant for, they change a lot:
+
+| hybrid model error over the grid, code known / z = 0 | Section 13 | control | v2 + long (3 seeds) |
+|---|---|---|---|
+| R, amplitude grid | 0.020 / 0.022 | 0.020 / 0.022 | **0.0046** / 0.0164 |
+| X, amplitude grid | 0.055 / 0.062 | – | **0.011** / 0.051 |
+| R, width grid | 0.0073 / 0.0128 | – | 0.0046 / 0.0121 |
+| X, width grid | 0.016 / 0.031 | – | 0.009 / 0.031 |
+
+- With the material known, the reflectance error on the amplitude grid falls 4×. It is now below the 0.01 that Section 17's α scan asked for.
+- The control does not move: the gain comes from the data, not from training longer.
+- On the width grid, the error also falls by 37 % (R) and 42 % (X), although most width-knob pulses (0.5–13.5 µs) are shorter than any of the new ones. So the new data is not only memorized for the evaluation knob.
+
+**Protocol: the levels of a device share their readings (`--levels shared`, now the default).**
+- Sections 9–17 programmed each level from scratch.
+- Every trial starts from the crystalline film, so a reading taken for one level is a reading of the same curve the next level needs. Under `shared`, every strategy keeps the device's readings:
+  - a level starts on a past amplitude whose reading already hit the new target, if there is one;
+  - bisect and bisect0 start inside the bracket that all readings give;
+  - shift fits its shift to all readings;
+  - bayes keeps its weights;
+  - step0 starts where it stopped.
+- With `--levels independent`, `optical_program.py` reproduces the earlier result files exactly.
+
+**Programming to a reflectance level, 20 µs amplitude knob** (112 devices × 3 levels × 5 noise seeds; mean trials, a miss scored as 9):
+
+| model | independent levels | shared levels | shared: level 1 / 2 / 3 |
+|---|---|---|---|
+| Section 13: shift / bayes | 4.55 / 4.77 | 3.83 / 4.00 | |
+| control (v2, 40k): shift / bayes | 4.52 / 4.65 | 3.82 / 4.04 | |
+| **v2 + long: shift / bayes** (seed 0) | 3.86 / 4.10 | **2.84** / 3.17 | 4.74 / 1.96 / 1.81 |
+| v2 + long, material known: shift | 2.51 | 2.21 | 3.00 / 1.86 / 1.77 |
+| bisect0 / step0 (no model) | 4.88 / 4.78 | 3.52 / 3.68 | 5.41 / 2.63 / 2.53 (bisect0) |
+| perfect model: bayes | 1.52 | 1.52 | 1.63 / 1.48 / 1.46 |
+
+- **Shared readings save about one trial for every strategy**, model-free ones included, so the comparison stays fair.
+- **Under shared readings, only the strengthened model beats model-free search**: 2.84 against 3.52 (−19 %). The Section 13 model and the control trail it (3.83, 3.82).
+- **Level 1 is where the trials go.** On a fresh device the model needs 4.74 trials, against 3.00 with the material known. Once level 1 is done, levels 2–3 are close to the material-known case.
+- **The uncertainty widths were set for the old model.** With σ_m 0.01 and σ_lik 0.015, bayes needs 2.65 (shared) instead of 3.17. These widths were chosen on the test devices, so they are a sensitivity check, not a result. They should be set on validation devices.
+- Wrong stops (6–10 %) occur at the same rate for every strategy, the model-free ones included. They come from read noise at the tolerance edge, not from the model.
+
+**Where the remaining error sits** (amplitude knob, R targets; one grid point = 0.25 % of the nominal onset):
+- **The hit window is narrow:** a median of 4 grid points, or 1 % of the drive amplitude.
+- **With the material known, the model is now close to good enough.** Its first pulse lands in the window for 60 % of targets (Section 13 model: 15 %), and the median miss is 1.5 points.
+- **With the material unknown, the first pulse lands in the window for 17 % of targets**, and the median miss is 6.5 points.
+- **That error is almost a pure shift of the transition along the amplitude axis.** After each device's own mean offset is removed, the residual is 0.5 points, with the code known or not.
+- **The training devices' codes spread their predicted transitions over 24 points** (p10–p90), about 6 % of the amplitude.
+- So the model knows the shape of the curve but not where the device's transition sits. That is a single number per device, and nothing short of a trial pulse reveals it.
+
+**Baseline 1: a library of measured curves instead of a network.**
+- The other 111 test devices' true curves on this same knob serve as the model. Each is written in normalized progress and mapped onto the device's own R_c and R_e.
+- That is generous to the model-free side: 111 calibration devices measured on exactly this knob.
+
+| shared levels, amplitude knob, R targets | mean trials |
+|---|---|
+| network (v2 + long) | **2.84** |
+| library + bisection | 3.43–3.62 |
+| library + Bayes over the 111 curves | 3.89–4.11 |
+| library + shift of the median shape | 4.30–4.40 |
+| lookup table + bisection (bisect0) | 3.52 |
+
+- The ranges span σ_m 0.01–0.02.
+- **The library does no better than the lookup table.** Devices differ in where their transition sits, and the library cannot tell which curve belongs to the device.
+- **What the network adds is the device's own prediction**, from its known geometry and heater electrics, not a generic curve shape.
+
+**Baseline 2: a network without a time axis (`train_latent.py --static`).**
+- `StaticNet` keeps GRUNet's static encoder and output head (same maps, scalars and risk) but drops the GRU and all traces.
+- The drive enters as one vector, the mean and the maximum of V and P in 100 bins of 0.5 µs. A 20 µs rectangular pulse loses nothing in that form, and the amplitude is in the static input as before.
+- It has 3.76 M parameters (GRU: 3.73 M). It is trained identically on the same data and evaluated with the same hybrid optics.
+- On v2's test events (table above), its errors are 1.7× the GRU's on the final map with the code known, about 2× on the peak temperatures and 2.4× on the melt fraction.
+
+| amplitude knob, shared levels, mean trials (3 training seeds, mean ± s.d.) | GRU | static | bisect0 / step0 | perfect |
+|---|---|---|---|---|
+| R target, material unknown (shift) | **2.87 ± 0.04** | 3.03 ± 0.11 | 3.52 / 3.68 | 1.57 |
+| R target, material unknown (bayes) | **3.16 ± 0.01** | 3.29 ± 0.05 | | |
+| R target, material known (shift) | **2.22 ± 0.02** | 2.64 ± 0.04 | | |
+| X target, material unknown (bayes) | **1.56 ± 0.03** | 1.86 ± 0.03 | 2.64 / 2.91 | 1.16 |
+| X target, material known (shift) | **1.32 ± 0.04** | 1.79 ± 0.07 | | |
+| curve error, code known: R / X | 0.0046 / 0.011 | 0.0078 / 0.023 | | |
+
+- **The time-domain model is the more accurate one**, by far more than the seed-to-seed spread, wherever model error matters: material known, or X targets.
+- **With the material unknown and an R readout, the gap is 0.16 trials** (about 1.5 s.d. of the static seeds), because there the bottleneck is the unknown shift, not the model.
+- Both networks beat model-free search.
+
+**Width knob** (shared levels, mean trials):
+
+| | v2 + long | Section 13 | static | bisect0 / step0 | perfect |
+|---|---|---|---|---|---|
+| R target (shift) | 4.73 | 4.87 | 4.91 | 4.84 / 5.29 | 3.55 |
+| X target (bayes) | **1.84** | 1.93 | 2.32 | 2.60 / 3.24 | 1.33 |
+
+As in Section 15, the width grid caps reflectance programming: even the perfect model needs 3.55 trials. The model still helps for X targets.
+
+**What this says.**
+- With long-pulse data, the model is accurate enough for reflectance levels once the material is known.
+- The open problem is the first level on a fresh device: finding where its transition sits.
+- A static network cannot use what happens during a trial. The time-domain model predicts the heater temperature, liquid fraction and reflectance traces of each trial, and those show the transition even when the final state is saturated (nothing switched, or everything did).
+- Inferring the device's code from the in-trial traces is the next experiment. It is also the test of whether a time-domain model is needed at all.
+
+## 19. Problems found while running, and their fixes
 
 - **Drive amplitude missing in the design task.** The drive is normalized per event, and the first design runs did not get log V_max and log P_max. They predicted the pulse shape without its height and lost to the linear model (128 K peak-T error). The amplitude is now part of the static input for every task.
 - **Checkpoint selection on the NLL.** Validation NLL exploded as the network grew overconfident on unseen devices, so the selected checkpoint came from step ~4000. Selection now uses the MAE of the predicted mean.
 - **Early task without a dense loss and without X0.** The first early runs trained only the end-of-sequence heads. The gradient had to cross hundreds of zero-input steps, and the network ignored the observations: identical results at every f. These runs also hid the initial map, which for the 58 % unchanged events is the answer. The early task now gets the initial map and the full trace loss, and reports the forecast error after the observation point.
 
-## 19. Caveats and next steps
+## 20. Caveats and next steps
 
-- **One seed, and training not converged.** Validation loss still falls at 20,000 steps; differences below ~10 % between configurations are not resolved.
+- **One seed, and training not converged** (Sections 3–17). Validation loss still falls at 20,000 steps; differences below ~10 % between configurations are not resolved. Section 18's long-data models have 3 seeds; their seed-to-seed spread is 0.01–0.11 trials.
+- **Evaluation noise.** Within one noise seed, the strategies draw their readout noise from one shared stream, so a strategy's draws depend on how many trials the strategies before it used. Model-free results move by up to 0.1 trial between runs that differ only in another strategy's settings, so differences below about 0.1 trial are not resolved.
 - **The simulator is only partly calibrated** (`CALIBRATION.md`).
   - The camera-band reflectance change is 3–11 % against Aryana's ~23 %.
   - Rim growth of GSST has no data and is sampled over three decades.
@@ -784,7 +912,8 @@ Section 16 says thin films under a long pulse switch as lateral stripes, and the
 - **Sections 5–9 treat the heater TCR as hidden.** Section 12 retrains the early and multi-event models with it known, and Section 13 gives the amortized model single-device curves. Sections 8–9's closed-loop numbers are the TCR-hidden case. Still to do: train the history model on trial sequences (Section 9).
 - **The latent code is learned with the simulator's material parameters** (Section 13). Deployment needs none of them, but the decoder carries the simulator's physics: on real devices, any gap between simulator and device must be absorbed by the code fitted from readouts.
 - **Drift is not modelled.** Sections 9–13 read exact X. Sections 15 and 17 read reflectance with 0.005 noise. No loop changes the device between trials, but each SET–RESET cycle may. Section 17 finds that a reflectance level tolerates only about 1 % drift in the delivered power on either knob.
-- **The model is not accurate enough for reflectance levels** (Sections 15 and 17). Its reflectance error (0.013 width, 0.023 amplitude) is the size of the target tolerance. Halving it would save about 1.7 trials per level on the 20 µs amplitude knob. The long-pulse regime sits at the edge of the training pulses, so the next model needs more data there, or must be trained on the readout itself.
+- **Model accuracy for reflectance levels** (Sections 15, 17 and 18). With the long-pulse data, the model's reflectance error on the amplitude grid is 0.0046 with the material known (0.020 before). What remains is the unknown material: on a fresh device the first level needs 4.7 trials, against 3.0 with the material known. The next step is to infer the code from the in-trial heater and reflectance traces (Section 18).
+- **Uncertainty widths** (σ_m, σ_lik) were set for the Section 13 model. Narrower widths help the stronger model (bayes 3.17 → 2.65 trials) but were tried on the test devices. They should be set on validation devices.
 - **The width knob has not been tested on a grid that resolves its windows** (about 25 ns steps; Section 17).
 - **Partial-state shape** (Section 16):
   - The interventions cover six thick devices.

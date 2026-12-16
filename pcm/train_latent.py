@@ -14,8 +14,13 @@ Test metrics are reported with z from the encoder (the material known, an upper 
 mean (RESULTS_v2.md Section 14), from the predicted final X map and the static input with z. The hidden
 optical constants then enter the code too, so --dz 6 is the natural size.
 
-Usage: taskset -c 0-7,12-31 python -u train_latent.py --dz 4 --beta 1e-3 [--steps 20000] [--rhead]
-Results are appended to results/runs_latent.jsonl; checkpoints/latent_dz<dz>_b<beta>_s<seed>[_R].pt.
+--static replaces the GRU by StaticNet, a baseline with no time axis: the drive enters as one vector and only
+the final outputs are predicted. Does programming need a time-domain model?
+
+Usage: taskset -c 0-7,12-31 python -u train_latent.py --dz 4 --beta 1e-3 [--steps 20000] [--rhead] [--static]
+       [--data data/v2_long/pcm_switch_v2long.npz --tag long]     # with gen_long.py's long pulses
+Results are appended to results/runs_latent.jsonl;
+checkpoints/latent_dz<dz>_b<beta>_s<seed>[_R][_static][_<tag>].pt.
 """
 from __future__ import annotations
 
@@ -36,15 +41,42 @@ HERE = V.HERE
 PLAN = SimpleNamespace(task="early", obs="", obs_list=[], head="anchored")
 EVAL_BS = 128          # the GPU is shared; 512-sequence batches ran out of memory
 R_NAMES = ("R_final", "R_final_band")
+NB = 100               # StaticNet: drive bins, 0.5 us each over the 50 us window
+
+
+class StaticNet(V.GRUNet):
+    """GRUNet without a time axis (--static). The drive enters as one vector, the mean and the max of each
+    channel in NB bins, beside the static encoding. An MLP stands in for the GRU's last state and GRUNet's
+    head gives the same final outputs. No traces are predicted or trained on."""
+
+    def __init__(self, n_in, static_dim):
+        super().__init__(n_in, static_dim, True, "anchored", 0)
+        del self.h0, self.inp, self.gru, self.trace_head
+        self.drive = nn.Sequential(nn.Linear(2 * NB * n_in, 512), nn.GELU(), nn.Linear(512, 512), nn.GELU(),
+                                   nn.Linear(512, self.hidden))
+
+    def forward(self, x, static, X0=None):
+        xt = x.transpose(1, 2)
+        f = torch.cat([F.adaptive_avg_pool1d(xt, NB), F.adaptive_max_pool1d(xt, NB)], -1).flatten(1)
+        return self.finish(torch.cat([self.drive(f), self.s(static), X0], -1), X0, {})
+
+
+def lat_losses(D, b, o):
+    """V.losses. A StaticNet has no traces: their term gets the targets (zero) and is dropped."""
+    if "trace" in o:
+        return V.losses(D, b, o, PLAN)
+    L = V.losses(D, b, dict(o, trace=D.g_trace[b]), PLAN)
+    del L["trace"]
+    return L
 
 
 class LatentNet(nn.Module):
-    def __init__(self, n_in, static_dim, n_hid, dz, rhead=False):
+    def __init__(self, n_in, static_dim, n_hid, dz, rhead=False, static=False):
         super().__init__()
         self.dz = dz
         self.enc = nn.Sequential(nn.Linear(n_hid, 128), nn.GELU(), nn.Linear(128, 128), nn.GELU(),
                                  nn.Linear(128, 2 * dz))
-        self.net = V.GRUNet(n_in, static_dim + dz, True, "anchored", 0)
+        self.net = StaticNet(n_in, static_dim + dz) if static else V.GRUNet(n_in, static_dim + dz, True, "anchored", 0)
         self.rhead = nn.Sequential(nn.Linear(512 + static_dim + dz, 256), nn.GELU(), nn.Linear(256, 256), nn.GELU(),
                                    nn.Linear(256, len(R_NAMES))) if rhead else None
 
@@ -64,8 +96,9 @@ def kl(mu, lv):
     return 0.5 * (mu ** 2 + lv.exp() - 1.0 - lv)          # per dimension
 
 
-def ck_name(dz, beta, seed, rhead=False):
-    return f"latent_dz{dz}_b{beta:g}_s{seed}" + ("_R" if rhead else "")
+def ck_name(dz, beta, seed, rhead=False, tag="", static=False):
+    return (f"latent_dz{dz}_b{beta:g}_s{seed}" + ("_R" if rhead else "") + ("_static" if static else "")
+            + (f"_{tag}" if tag else ""))
 
 
 def r_targets(D, path):
@@ -79,7 +112,7 @@ def load(path, Dl):
     st = torch.load(path)
     dz = st["enc.4.weight"].shape[0] // 2
     m = LatentNet(V.n_inputs(PLAN), V.static_dim(Dl, PLAN), len(Dl.hidden_cols), dz,
-                  rhead="rhead.0.weight" in st).cuda()
+                  rhead="rhead.0.weight" in st, static="net.drive.0.weight" in st).cuda()
     m.load_state_dict(st)
     return m.eval()
 
@@ -103,11 +136,14 @@ def train(args):
     np.random.seed(args.seed)
     D = V.V2Data(args.data, known=V.known_names(True))
     tr, va, te = D.idx["train"], D.idx["val"], D.idx["test"]
-    D.finalize(tr)
+    # inputs are z-scored on dataset v2's training split even when --data adds events (gen_long.py), so
+    # the checkpoint reads the inputs closed_loop.Plans and optical_program.py build
+    ref = None if os.path.samefile(args.data, V.DATA) else V.V2Data(V.DATA, dev="cpu", known=V.known_names(True))
+    D.finalize(tr, ref=ref)
     if args.rhead:
         r_targets(D, args.data)
     hc = D.hidden_cols
-    model = LatentNet(V.n_inputs(PLAN), V.static_dim(D, PLAN), len(hc), args.dz, args.rhead).to(D.device)
+    model = LatentNet(V.n_inputs(PLAN), V.static_dim(D, PLAN), len(hc), args.dz, args.rhead, args.static).to(D.device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.steps, pct_start=0.1)
     rng = np.random.default_rng(args.seed)
@@ -118,7 +154,7 @@ def train(args):
         mu, lv = model.encode(D.g_params[b][:, hc])
         z = mu + torch.randn_like(mu) * (0.5 * lv).exp()
         o = model(x, s, X0, z)
-        L = V.losses(D, b, o, PLAN)
+        L = lat_losses(D, b, o)
         if args.rhead:
             L["R"] = args.w_R * F.l1_loss(o["R"], D.g_R[b])
         L["kl"] = args.beta * kl(mu, lv).sum(-1).mean()
@@ -141,7 +177,7 @@ def train(args):
                     mu, lv = model.encode(D.g_params[bv][:, hc])
                     zv = mu + torch.randn(mu.shape, device=D.device, generator=g) * (0.5 * lv).exp()
                     ov = model(xv, sv, X0v, zv)
-                    Lv = V.losses(D, bv, ov, PLAN)
+                    Lv = lat_losses(D, bv, ov)
                     Lv["fin"] = 0.2 * F.l1_loss(ov["fin_mu"], D.g_fin[bv])
                     if args.rhead:
                         Lv["R"] = args.w_R * F.l1_loss(ov["R"], D.g_R[bv])
@@ -156,7 +192,8 @@ def train(args):
             print(f"  step {step:6d}  train {float(loss):.4f}  val {v:.4f}  ("
                   + " ".join(f"{k_} {t_:.4f}" for k_, t_ in terms.items()) + f")  ({time.time() - t0:.0f} s)", flush=True)
     model.load_state_dict(best_state)
-    res = dict(dz=args.dz, beta=args.beta, rhead=args.rhead, steps=args.steps, seed=args.seed, tag=args.tag, n_train=len(tr),
+    res = dict(dz=args.dz, beta=args.beta, rhead=args.rhead, static=args.static, steps=args.steps, seed=args.seed, tag=args.tag, n_train=len(tr),
+               data=os.path.basename(args.data),
                train_s=time.time() - t0, params=sum(p.numel() for p in model.parameters()))
     with torch.no_grad():
         mu, lv = model.encode(D.g_params[torch.tensor(te, device=D.device)][:, hc])
@@ -173,7 +210,7 @@ def train(args):
         fh.write(json.dumps(res) + "\n")
     if args.save:
         os.makedirs(os.path.join(HERE, "checkpoints"), exist_ok=True)
-        torch.save(best_state, os.path.join(HERE, "checkpoints", ck_name(args.dz, args.beta, args.seed, args.rhead) + ".pt"))
+        torch.save(best_state, os.path.join(HERE, "checkpoints", ck_name(args.dz, args.beta, args.seed, args.rhead, args.tag, args.static) + ".pt"))
     return res
 
 
@@ -240,6 +277,7 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--rhead", action="store_true")
+    ap.add_argument("--static", action="store_true", help="StaticNet instead of the GRU: no time axis, no traces")
     ap.add_argument("--w_R", type=float, default=1.0)
     args = ap.parse_args()
     V.report(train(args))
