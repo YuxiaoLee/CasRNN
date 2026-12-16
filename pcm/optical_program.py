@@ -9,7 +9,8 @@ grid (13.5 us, a full RESET). Both are measured once per device with readout noi
 
 The true responses come from `readout.py curves`, which simulates every end time of the grid, so the loops
 run offline. Each readout adds N(0, --sig_read^2), and the loops repeat over --seeds noise draws.
-Every strategy starts from the same first pulse, the end time with the highest prior chance of a hit:
+Every strategy starts from the same first pulse, the end time with the highest prior chance of a hit
+(the model-free bisect0 / step0 from a lookup table, and shift, with --shift_start plug, from its own curve):
   bisect  treats R as monotone between R_c and R_e, so p = (R - R_c) / (R_e - R_c) plays the role of
           1 - X (program_verify.pick_bisect)
   shift   the model's plug-in curve (z = 0), shifted in end time to fit the readouts; the next pulse is
@@ -19,6 +20,9 @@ Every strategy starts from the same first pulse, the end time with the highest p
           sig_m, the model's own error)
 --levels shared (the default) programs a device's three levels in turn and keeps every reading and the bayes
 weights (run_loops); --levels independent starts each level from scratch, as the results before 2026-12-16.
+--order sets the order of the shared levels (default 0.25,0.5,0.75; results are always listed by level).
+--shift_start plug starts shift on the end time where its own (z = 0) curve is closest to R*, instead of
+the shared first pulse (the code-averaged chance of a hit).
 A loop stops when a readout is within tolerance. A stop counts as a hit only if the true R is within
 tolerance; a wrong stop counts as a miss, as does no stop within 8 pulses (scored as 9).
 --bounds adds two references with the same loops: the model's curve for the true material code (one draw),
@@ -39,10 +43,14 @@ Model curves (--curves):
 leaves a lateral stripe in thin films), on pulse_knobs.A_GRID indices readout.AMP_RANGE; the true responses
 come from `readout.py knob --knob grid_amp_20us`.
 
+--split val runs on the validation devices (closed_loop.SPLIT), for protocol choices that must not be made
+on the test devices; it needs `closed_loop.py plans` and `readout.py knob` with --split val first.
+
 Usage: taskset -c 0-7,12-31 python -u optical_program.py --ck latent_dz4_b0.001_s0 --curves hybrid [--target R|X]
-                                                         [--knob width|amp_20us]
-Writes results/optical_program_<tag>_<target>[_shared].json; model curves are cached in
-data/closed_loop/optical_curves_<n>_<tag>.npz, with tag <ck> or <ck>_hybrid[-nknom].
+                                                         [--knob width|amp_20us] [--split val]
+Writes results/optical_program_<tag>_<target>[_shared][_<protocol>][_val].json, where <protocol> lists the
+options away from their defaults (order, shift_start, sig_m, sig_lik); model curves are cached in
+data/closed_loop/optical_curves_<n>[_val]_<tag>.npz, with tag <ck> or <ck>_hybrid[-nknom].
 """
 from __future__ import annotations
 
@@ -71,21 +79,22 @@ STRATS = ("bisect", "shift", "bayes", "bisect0", "step0")
 STEP0 = 8
 
 
-def model_curves(n, K, ck, kind="learned", nk="known", knob="width"):
-    """(true code, z = 0, K training-device codes) x (X, R) curves over the grid, cached."""
+def model_curves(n, K, ck, kind="learned", nk="known", knob="width", workers=0):
+    """(true code, z = 0, K training-device codes) x (X, R) curves over the grid, cached. workers: processes for
+    the optics of hybrid curves (0: in this process)."""
     if kind == "hybrid":
-        path = os.path.join(CL.OUT, f"optical_curves_{n}_{ck}_hybrid{'' if knob == 'width' else '_' + knob}.npz")
+        path = os.path.join(CL.OUT, f"optical_curves_{CL.tag(n)}_{ck}_hybrid{'' if knob == 'width' else '_' + knob}.npz")
         if not os.path.exists(path):
-            t, p, d = hybrid_curves(n, K, ck, knob=knob)
+            t, p, d = hybrid_curves(n, K, ck, knob=knob, workers=workers)
             np.savez(path, true=t, plug=p, draw=d)
         c = np.load(path)
         ch = [0, 1] if nk == "known" else [0, 2]
         return c["true"][..., ch], c["plug"][..., ch], c["draw"][..., ch]
     if not ck.endswith("_R"):                      # X only: bayes_program.py --latent's cache, R set to nan
-        c = np.load(os.path.join(CL.OUT, f"bayes_curves_{n}_latent-{ck}-train.npz"))
+        c = np.load(os.path.join(CL.OUT, f"bayes_curves_{CL.tag(n)}_latent-{ck}-train.npz"))
         pad = lambda a: np.stack([a, np.full_like(a, np.nan)], -1)
         return pad(c["x_true"]), pad(c["x_plug"]), pad(c["x_draw"])
-    path = os.path.join(CL.OUT, f"optical_curves_{n}_{ck}.npz")
+    path = os.path.join(CL.OUT, f"optical_curves_{CL.tag(n)}_{ck}.npz")
     if not os.path.exists(path):
         import train_latent as TL
         t, p, d = TL.latent_curves(n, K, ck, NE, "train", out="XR")
@@ -188,14 +197,27 @@ class AmpInputs:
         return f
 
 
-def hybrid_curves(n, K, ck, seed=0, bs=256, knob="width"):
+def _optics_job(args):
+    """Reflectance of the predicted maps (native grid via Optics) with the device's optical constants, and
+    with them nominal (nk_mix 0, n_am_shift 0.1)."""
+    dd, maps = args
+    out = []
+    for kw in ({}, dict(nk_mix=0.0, n_am_shift=0.1)):
+        opt = Optics(Device(G.device_params(dict(dd, **kw))))
+        out.append(np.concatenate([opt.R(opt.native(maps[i:i + 2048])) for i in range(0, len(maps), 2048)]))
+    return out
+
+
+def hybrid_curves(n, K, ck, seed=0, bs=256, knob="width", workers=0, only=None):
     """Per device: the latent model's final X maps for (true code, z = 0, K training-device codes) x the
     end-time grid, and their reflectance through Optics. Returns arrays (n, NE, 3), (n, NE, 3), (n, K, NE, 3)
-    holding (mean X, R with the optical constants known, R with them nominal)."""
+    holding (mean X, R with the optical constants known, R with them nominal). workers > 0 computes the
+    optics in that many processes while the GPU moves on; only: a list of device indices (for checks)."""
+    from concurrent.futures import ProcessPoolExecutor
     import torch
     import train_latent as TL
     import train_v2 as V
-    plans = CL.Plans(V, os.path.join(CL.OUT, f"long_{n}.npz"), "cuda", known=V.known_names(True))
+    plans = CL.Plans(V, os.path.join(CL.OUT, f"long_{CL.tag(n)}.npz"), "cuda", known=V.known_names(True))
     Dl = plans.Dl
     m = TL.load(os.path.join(HERE, "checkpoints", ck + ".pt"), Dl)
     D0 = V.V2Data(CL.DATA_V2, dev="cpu", known=V.known_names(True))
@@ -212,10 +234,12 @@ def hybrid_curves(n, K, ck, seed=0, bs=256, knob="width"):
     else:
         amp = AmpInputs(plans, V, knob, n)
         NG, mk = amp.NG, amp.build
-    out = np.zeros((n, K + 2, NG, 3), np.float32)
+    todo = list(range(n)) if only is None else list(only)
+    out = np.zeros((len(todo), K + 2, NG, 3), np.float32)
     t0 = time.time()
-    for d in range(n):
-        opts = [Optics(Device(G.device_params(dict(devs[d][1], **kw)))) for kw in ({}, dict(nk_mix=0.0, n_am_shift=0.1))]
+    ex = ProcessPoolExecutor(workers) if workers > 0 else None
+    futs = {}
+    for di, d in enumerate(todo):
         Z = np.concatenate([z_true[d:d + 1], np.zeros((1, m.dz), np.float32), z_k])      # (K + 2, dz)
         zi, end = np.repeat(np.arange(K + 2), NG), np.tile(np.arange(NG), K + 2)
         dev_i = np.full(len(zi), d)
@@ -230,12 +254,19 @@ def hybrid_curves(n, K, ck, seed=0, bs=256, knob="width"):
                 xs.append(o["fin_mu"][:, 0].float().cpu().numpy())
                 maps.append(o["Xf"].float().cpu().numpy())
         maps = np.concatenate(maps).reshape(-1, NS, NU).astype(np.float64)
-        out[d, :, :, 0] = np.concatenate(xs).reshape(K + 2, NG)
-        for j, opt in enumerate(opts):
-            R = np.concatenate([opt.R(opt.native(maps[i:i + 2048])) for i in range(0, len(maps), 2048)])
-            out[d, :, :, 1 + j] = R.reshape(K + 2, NG)
-        if (d + 1) % 10 == 0:
-            print(f"  hybrid curves: {d + 1} / {n} devices ({time.time() - t0:.0f} s)", flush=True)
+        out[di, :, :, 0] = np.concatenate(xs).reshape(K + 2, NG)
+        if ex is None:
+            for j, R in enumerate(_optics_job((devs[d][1], maps))):
+                out[di, :, :, 1 + j] = R.reshape(K + 2, NG)
+        else:
+            futs[di] = ex.submit(_optics_job, (devs[d][1], maps))
+        if (di + 1) % 10 == 0:
+            print(f"  hybrid curves: {di + 1} / {len(todo)} devices ({time.time() - t0:.0f} s)", flush=True)
+    for di, f in futs.items():
+        for j, R in enumerate(f.result()):
+            out[di, :, :, 1 + j] = R.reshape(K + 2, NG)
+    if ex is not None:
+        ex.shutdown()
     return out[:, 0], out[:, 1], out[:, 2:]
 
 
@@ -259,7 +290,8 @@ def shift_pick(curve, trials, target, tried):
     return None if np.isinf(gap.min()) else int(gap.argmin())
 
 
-def run_loops(y_true, y_plug, y_draw, targets, tol, ref, sig_m, sig_lik, sig_read, rng, first0, shared=False):
+def run_loops(y_true, y_plug, y_draw, targets, tol, ref, sig_m, sig_lik, sig_read, rng, first0, shared=False,
+              shift_start="bayes"):
     """y_true (n, NE) true responses; targets/tol (n, L); ref (n, 2) the readings that define p for bisect;
     first0 (n, L) the lookup-table first pulse of the model-free strategies.
     shared: the levels of a device are programmed one after another, and every strategy keeps what it has seen
@@ -268,6 +300,8 @@ def run_loops(y_true, y_plug, y_draw, targets, tol, ref, sig_m, sig_lik, sig_rea
     target, if there is one; otherwise bisect / bisect0 start inside the bracket that all readings give, shift
     fits its shift to all readings, bayes keeps its weights and step0 starts from its last end time.
     Without it every level starts from scratch.
+    shift_start "plug": shift's first pulse on a device is where its own curve y_plug is closest to the target,
+    not the shared first pulse.
     Returns n_trials (S, n, L) with 9 for a miss, and the share of wrong stops per strategy."""
     n, L = targets.shape
     K, N = y_draw.shape[1], y_true.shape[1]
@@ -293,6 +327,8 @@ def run_loops(y_true, y_plug, y_draw, targets, tol, ref, sig_m, sig_lik, sig_rea
                     w = H[-1][0]
                 elif s == "shift" and H:
                     w = shift_pick(y_plug[d], H, tg, set())
+                elif s == "shift" and shift_start == "plug":
+                    w = int(np.abs(y_plug[d] - tg).argmin())
                 elif s in ("bisect", "bisect0"):
                     w = first if s == "bisect" else int(first0[d, j])
                     if H:
@@ -359,7 +395,15 @@ def main():
                     help="shared: a device's levels are programmed in turn and keep its readings (run_loops)")
     ap.add_argument("--alpha_scan", action="store_true",
                     help="also run the model with its error scaled: truth + alpha (model - truth), alpha < 1")
+    ap.add_argument("--order", default="0.25,0.5,0.75", help="order of the shared levels")
+    ap.add_argument("--shift_start", choices=("bayes", "plug"), default="bayes",
+                    help="shift's first pulse: the shared one (bayes) or where its own curve is closest (plug)")
+    ap.add_argument("--split", choices=tuple(CL.SPLIT_CHAIN), default="test")
     args = ap.parse_args()
+    CL.SPLIT = args.split
+    order = [LEVELS.index(float(q)) for q in args.order.split(",")]
+    assert sorted(order) == list(range(len(LEVELS))), args.order
+    assert order == sorted(order) or args.levels == "shared", "--order matters only with shared levels"
     n, t0 = args.devices, time.time()
     if args.knob == "width":
         c, gi = np.load(RO.spectra_path(n, "curves")), np.arange(NE)
@@ -379,7 +423,8 @@ def main():
     Rc_true = c["Rc"][::NG, np.argmin(np.abs(c["lam"] - 1550e-9))]
     keep = np.ones(n, bool) if args.target == "X" else np.abs(R_true[:, -1] - Rc_true) >= args.min_contrast
     rows, res = [], dict(ck=args.ck, curves=args.curves, nk=args.nk, knob=args.knob, target=args.target, devices=n, draws=args.draws, sig_m=sig_m, sig_lik=sig_lik,
-                         sig_read=sig_read, seeds=args.seeds, levels=LEVELS, level_protocol=args.levels, devices_kept=int(keep.sum()))
+                         sig_read=sig_read, seeds=args.seeds, levels=LEVELS, level_protocol=args.levels, devices_kept=int(keep.sum()),
+                         order=[LEVELS[i] for i in order], shift_start=args.shift_start, split=args.split)
     # model error of each curve kind against the truth, over the grid
     for name, m in (("true code", m_true), ("z = 0", m_plug)):
         e = np.abs(m[..., k] - y_true)
@@ -420,8 +465,10 @@ def main():
             targets = Rc[:, None] + np.array(LEVELS)[None] * (Re - Rc)[:, None]
             tol = 0.1 * np.abs(Re - Rc)[:, None].repeat(len(LEVELS), 1)
         for name, (plug, draw, sm, sl) in models.items():
-            nt, wr = run_loops(y_true[keep], plug[keep], draw[keep], targets[keep], tol[keep], ref[keep], sm, sl,
-                               sig_read, np.random.default_rng(1000 + seed), first0, args.levels == "shared")
+            nt, wr = run_loops(y_true[keep], plug[keep], draw[keep], targets[keep][:, order], tol[keep][:, order],
+                               ref[keep], sm, sl, sig_read, np.random.default_rng(1000 + seed), first0[:, order],
+                               args.levels == "shared", args.shift_start)
+            nt = nt[..., np.argsort(order)]                                  # back to the order of LEVELS
             runs[name][0].append(nt)
             runs[name][1].append(wr)
         # oracle: is the target reachable at any end time on the grid?
@@ -461,7 +508,11 @@ def main():
         res["per_target"] = {s: np.stack([t[si] for t in trials_all]).tolist() for si, s in enumerate(STRATS)}
       else:
         res["bounds"][name] = rows
-    path = os.path.join(HERE, "results", f"optical_program_{tag}_{args.target}" + ("_shared" if args.levels == "shared" else "") + ".json")
+    proto = (("" if order == sorted(order) else "_order" + "-".join(str(LEVELS[i]) for i in order))
+             + ("" if args.shift_start == "bayes" else "_shift" + args.shift_start)
+             + ("" if args.sig_m is None else f"_sm{args.sig_m:g}") + ("" if args.sig_lik is None else f"_sl{args.sig_lik:g}"))
+    path = os.path.join(HERE, "results", f"optical_program_{tag}_{args.target}" + ("_shared" if args.levels == "shared" else "")
+                        + proto + ("" if args.split == "test" else "_" + args.split) + ".json")
     json.dump(res, open(path, "w"), indent=1)
     print(f"-> {path} ({time.time() - t0:.0f} s)")
 

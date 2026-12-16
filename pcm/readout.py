@@ -30,6 +30,8 @@ the 1550 nm reflectance (a photodiode) or the camera-band reflectance (Hu's SWIR
           CV by device and readout noise. Writes results/readout_analysis.json.
 
 Usage: taskset -c 0-7,12-31 python -u readout.py sweep|spectra|curves|knob|analyze|compare [--knob amp_20us] [--devices 120] [--workers 22]
+--split val runs on the validation devices (closed_loop.SPLIT; files get the suffix _val; it needs
+closed_loop.py plans --split val first). sweep, spectra and the pulse_knobs.py runs exist on test devices only.
 """
 from __future__ import annotations
 
@@ -50,12 +52,13 @@ HERE = CL.HERE
 
 
 def sweep_path(n):
-    return os.path.join(CL.OUT, f"readout_sweep_{n}.npz")
+    return os.path.join(CL.OUT, f"readout_sweep_{CL.tag(n)}.npz")
 
 
 def sweep(n, workers):
+    assert CL.SPLIT == "test", "pulse_knobs.json lists runs of the test devices only"
     devs = CL.test_devices(n)
-    info = json.load(open(os.path.join(CL.OUT, f"long_{n}.json")))
+    info = json.load(open(os.path.join(CL.OUT, f"long_{CL.tag(n)}.json")))
     pk = json.load(open(os.path.join(HERE, "results", "pulse_knobs.json")))
     jobs = [(d, int(w)) for d in range(n) for w, _ in pk["per_device"][f"{d}_width"]["runs"]]
     idx = {c: d for d, (c, _) in enumerate(devs)}
@@ -95,7 +98,7 @@ def _spec_job(args):
 
 
 def spectra_path(n, kind="spectra"):
-    return os.path.join(CL.OUT, f"readout_{kind}_{n}.npz")
+    return os.path.join(CL.OUT, f"readout_{kind}_{CL.tag(n)}.npz")
 
 
 NE = 131                                                                # bayes_program.NE
@@ -108,8 +111,10 @@ def _onset_job(args):
 
 
 def spectra(n, workers, kind="spectra"):
+    assert CL.SPLIT == "test" or kind in ("curves",) or kind.startswith("grid_"), \
+        "pulse_knobs.json lists runs of the test devices only"
     devs = CL.test_devices(n)
-    info = json.load(open(os.path.join(CL.OUT, f"long_{n}.json")))
+    info = json.load(open(os.path.join(CL.OUT, f"long_{CL.tag(n)}.json")))
     pk = json.load(open(os.path.join(HERE, "results", "pulse_knobs.json")))
     if kind == "curves":
         jobs = [(d, devs[d][1], info[d]["P"], w) for d in range(n) for w in range(NE)]
@@ -289,7 +294,9 @@ def main():
     ap.add_argument("--knob", default="amp_20us")
     ap.add_argument("--devices", type=int, default=120)
     ap.add_argument("--workers", type=int, default=22)
+    ap.add_argument("--split", choices=tuple(CL.SPLIT_CHAIN), default="test")
     args = ap.parse_args()
+    CL.SPLIT = args.split
     if args.cmd == "sweep":
         sweep(args.devices, args.workers)
     elif args.cmd in ("spectra", "curves"):

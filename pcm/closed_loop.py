@@ -2,7 +2,9 @@
 
 Task: program a target crystalline fraction X* in {0.25, 0.5, 0.75} on a fully crystalline GSST pixel
 with one pulse of fixed amplitude, by choosing when to end it (partial amorphization).
-Devices: the test chains of dataset v2 (never seen in training), rebuilt from their stored parameters.
+Devices: the test chains of dataset v2 (never seen in training), rebuilt from their stored parameters;
+--split val takes the validation chains instead (used in training only to pick checkpoints), for choices
+that must not be made on the test devices.
 Amplitude: AMP x the melting onset of a REF_W pulse computed with *nominal* GSST and cap parameters
 (range midpoints) and the device's true geometry, TCR and series resistance (all measurable), so the
 drive carries no information about the hidden material parameters.
@@ -26,7 +28,9 @@ Strategies (each picks an end time on a 0.1 us grid; the outcome is then simulat
 Usage (pin the cores):
   taskset -c 0-7,12-31 python -u closed_loop.py sweep            # final X vs width, few devices
   taskset -c 0-7,12-31 python -u closed_loop.py run --devices 120
-Writes data/closed_loop/ (simulations) and results/closed_loop.json.
+  taskset -c 0-7,12-31 python -u closed_loop.py plans --devices 120 --split val   # only the long pulses
+Writes data/closed_loop/ (simulations) and results/closed_loop.json; files of the validation split carry
+the suffix _val (tag()).
 """
 from __future__ import annotations
 
@@ -44,6 +48,8 @@ from pcm_sim import Device
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_V2 = os.path.join(HERE, "data", "v2", "pcm_switch_v2.npz")
 OUT = os.path.join(HERE, "data", "closed_loop")
+SPLIT = "test"                             # device split of test_devices() and tag(); scripts set it from --split
+SPLIT_CHAIN = dict(val=8, test=9)          # chain % 10, as train_v2.V2Data's splits
 T_ON, RISE, FALL = 1e-6, 20e-9, 20e-9
 W_GRID = np.round(np.arange(0.5e-6, 25e-6 + 1e-12, 0.1e-6), 12)      # decisions every 0.1 us (one step)
 TARGETS = (0.0, 0.25, 0.5, 0.75)          # 0.0 = full RESET (success: X <= RESET_OK) with the shortest pulse
@@ -57,11 +63,16 @@ NOMINAL = dict(sin_cp=1165.5, Tm=892.5, k_am=0.20, k_cr=0.48, k_cr_hot=0.65, k_l
                nuc_sigma=0.5, nk_mix=0.0, n_am_shift=0.1)
 
 
+def tag(n):
+    """File-name part for the first n devices of SPLIT: "120" for the test split, "120_val" for validation."""
+    return f"{n}" if SPLIT == "test" else f"{n}_{SPLIT}"
+
+
 def test_devices(n):
-    """Device parameter dicts of the first n test chains (chain % 10 == 9)."""
+    """Device parameter dicts of the first n chains of SPLIT (test: chain % 10 == 9; val: 8)."""
     d = np.load(DATA_V2)
     meta = json.loads(str(d["meta"]))
-    first = (d["event"] == 0) & (d["chain"] % 10 == 9)
+    first = (d["event"] == 0) & (d["chain"] % 10 == SPLIT_CHAIN[SPLIT])
     chains, devs = d["chain"][first][:n], d["dev"][first][:n]
     return [(int(c), dict(zip(meta["dev_names"], map(float, v)))) for c, v in zip(chains, devs)]
 
@@ -341,21 +352,28 @@ def report(dev_info, outcomes):
     return rows
 
 
-def run(n, workers):
-    import torch
-    import train_v2 as V
+def build_long(n, workers):
+    """The longest pulse of the grid on the first n devices of SPLIT (the input Plans is built from), cached.
+    Returns its path and the per-device drive info."""
     os.makedirs(OUT, exist_ok=True)
-    devs = test_devices(n)
-    t0 = time.time()
-    long_path = os.path.join(OUT, f"long_{n}.npz")
-    info_path = os.path.join(OUT, f"long_{n}.json")
+    long_path = os.path.join(OUT, f"long_{tag(n)}.npz")
+    info_path = os.path.join(OUT, f"long_{tag(n)}.json")
     if not os.path.exists(long_path):
+        t0 = time.time()
         with ProcessPoolExecutor(workers) as ex:
-            got = list(ex.map(_long_job, devs))
+            got = list(ex.map(_long_job, test_devices(n)))
         save_records([g[4] for g in got], long_path)
         json.dump([dict(chain=c, P=P, onset_nom=on, onset_true=ot) for c, P, on, ot, _ in got], open(info_path, "w"))
         print(f"long pulses: {len(got)} devices, {time.time() - t0:.0f} s", flush=True)
-    info = json.load(open(info_path))
+    return long_path, json.load(open(info_path))
+
+
+def run(n, workers):
+    import torch
+    import train_v2 as V
+    devs = test_devices(n)
+    t0 = time.time()
+    long_path, info = build_long(n, workers)
     device = "cuda"
     plans = Plans(V, long_path, device)
     picks = decide(V, plans, len(devs), device)
@@ -379,17 +397,23 @@ def run(n, workers):
                outcomes={str(c): {name: {str(X): v for X, v in o.items()} for name, o in res.items()}
                          for c, res in outcomes})
     os.makedirs(os.path.join(HERE, "results"), exist_ok=True)
-    json.dump(out, open(os.path.join(HERE, "results", "closed_loop.json"), "w"), indent=1)
+    name = "closed_loop.json" if SPLIT == "test" else f"closed_loop_{SPLIT}.json"
+    json.dump(out, open(os.path.join(HERE, "results", name), "w"), indent=1)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["sweep", "run"])
+    ap.add_argument("cmd", choices=["sweep", "run", "plans"])
     ap.add_argument("--devices", type=int, default=8)
     ap.add_argument("--workers", type=int, default=20)
+    ap.add_argument("--split", choices=tuple(SPLIT_CHAIN), default="test")
     args = ap.parse_args()
+    global SPLIT
+    SPLIT = args.split
     if args.cmd == "sweep":
         sweep(args.devices, args.workers)
+    elif args.cmd == "plans":
+        build_long(args.devices, args.workers)
     else:
         run(args.devices, args.workers)
 

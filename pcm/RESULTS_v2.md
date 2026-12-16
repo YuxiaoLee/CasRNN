@@ -1,6 +1,6 @@
 # PCM switching: dataset v2 and three tasks
 
-Results as of 2026-12-10; Sections 14–17 were added on 2026-12-15 and Section 18 on 2026-12-16. Runs are in `results/runs_v2.jsonl` (tag `v2a`) and `results/runs_chain.jsonl` (tag `c1`), one log per run in `results/logs_v2/` and `results/logs_chain/`; `python v2_table.py` prints the tables of Sections 3–7. The closed-loop study is in `results/closed_loop.json` and `results/closed_loop.log`. Sections 14–18 write `results/readout_*.json`, `results/optical_program_*.json`, `results/partial_shape_*.json` and `results/knob_tolerance.json`. Calibration of the simulator inputs is in `CALIBRATION.md`; the v1 study is in `RESULTS.md`. A literature check of Sections 14–17 is in `research_notes/novelty_partial_state_shape.md`.
+Results as of 2026-12-10; Sections 14–17 were added on 2026-12-15 and Sections 18–19 on 2026-12-16. Runs are in `results/runs_v2.jsonl` (tag `v2a`) and `results/runs_chain.jsonl` (tag `c1`), one log per run in `results/logs_v2/` and `results/logs_chain/`; `python v2_table.py` prints the tables of Sections 3–7. The closed-loop study is in `results/closed_loop.json` and `results/closed_loop.log`. Sections 14–19 write `results/readout_*.json`, `results/optical_program_*.json` (files ending in `_val` are on validation devices), `results/partial_shape_*.json`, `results/knob_tolerance.json` and `results/trace_program.json`. Calibration of the simulator inputs is in `CALIBRATION.md`; the v1 study is in `RESULTS.md`. A literature check of Sections 14–17 is in `research_notes/novelty_partial_state_shape.md`.
 
 The survey in `reports/` found that predicting v1's fixed-device traces was not what experiments need. Hu's group and others measure one event at a time, know the device geometry but not its exact material state, and read the device out electrically and with a camera. v2 is built around three questions that follow from that:
 
@@ -774,7 +774,7 @@ Section 17 ended with the model's reflectance error (0.02 on the amplitude grid)
 - Each chain gets 8 single pulses, each from the crystalline film:
   - width 10–34 µs, in 0.1 µs steps;
   - amplitude 1.00–1.35 × the onset of the *nominal* material at that width.
-- Because the amplitude is set from the nominal onset, the drive carries no information about the device's hidden parameters. Sampling near each device's own transition would have been more efficient, but it would leak the material through the drive (Section 20).
+- Because the amplitude is set from the nominal onset, the drive carries no information about the device's hidden parameters. Sampling near each device's own transition would have been more efficient, but it would leak the material through the drive (Section 21).
 - 25,200 events on 3,150 chains, 66 min at 24 workers:
   - 30 % leave the film unchanged;
   - 18 % end partial (0.1 < X_f < 0.9);
@@ -889,16 +889,133 @@ As in Section 15, the width grid caps reflectance programming: even the perfect 
 **What this says.**
 - With long-pulse data, the model is accurate enough for reflectance levels once the material is known.
 - The open problem is the first level on a fresh device: finding where its transition sits.
-- A static network cannot use what happens during a trial. The time-domain model predicts the heater temperature, liquid fraction and reflectance traces of each trial, and those show the transition even when the final state is saturated (nothing switched, or everything did).
-- Inferring the device's code from the in-trial traces is the next experiment. It is also the test of whether a time-domain model is needed at all.
+- A static network cannot use what happens during a trial; the time-domain model predicts the heater temperature, liquid fraction and reflectance traces of each trial. Section 19 tests whether those traces find the transition sooner. They do not; a protocol chosen on validation devices does help.
 
-## 19. Problems found while running, and their fixes
+## 19. Material from the in-trial traces, and a protocol set on validation devices (`trial_traces.py`, `trace_program.py`, `optical_program.py --order --shift_start --split`)
+
+Section 18 left one open problem: on a fresh device, the model knows the shape of the response curve but not where the device's transition sits. A time-domain model also predicts what happens *during* each trial: the heater temperature (readable from the heater resistance with the known TCR) and the moment the film starts to melt. This section asks whether those traces locate the transition sooner. They do not. A better protocol, chosen on validation devices, does help.
+
+**Setup.**
+- `trial_traces.py` re-simulates the 120 test devices × 151 amplitudes of the 20 µs knob, each from the crystalline film, and keeps all 13 channels as the truth (46 min at 24 workers).
+- `trace_program.py curves` stores the model's heater-temperature rise and melt step (the first 0.1 µs step with liquid fraction > 1 %). The temperature is sampled every 0.5 µs over 1–26 µs. It covers the true code, z = 0 and the 96 training codes of the hybrid curves (19 min on the GPU).
+- `trace_program.py analyze` runs the shared-level loops of Section 18 on R targets, levels in the order 0.25 → 0.5 → 0.75. Results are in `results/trace_program.json` and `.log`.
+  - The measured heater temperature is the truth plus 2 K noise per sample.
+  - The measured melt step is the truth plus 0.3 µs noise. That is an oracle: in the simulator the 1550 nm reflectance shows the melt late, and at the first pulse not on every device.
+
+**Each device's offset.**
+- The offset s_R is the shift of the z = 0 curve along the amplitude grid that best fits the device's true curve.
+- Its median size is 7.0 grid points (1.75 % of the amplitude); its s.d. is 9.8.
+- The melt step at a single amplitude gives nearly the same shift:
+
+| amplitude index | devices that melt | r with s_R | median disagreement |
+|---|---|---|---|
+| 40 | 64 / 112 | 0.90 | 2 points |
+| 60 | 105 / 112 | 0.90 | 3 points |
+| 80 | 112 / 112 | 0.87 | 4 points |
+
+- The model's heater temperature with the true code is off by 2.6 K (median). The training codes spread it by 6.9 K.
+
+**Programming with the traces** (test devices, model seed 0, 5 noise seeds; mean trials, a miss scored as 9; the last column is the effective number of codes left after level 1):
+
+| strategy | mean | level 0.25 / 0.5 / 0.75 | codes left |
+|---|---|---|---|
+| bayes, final readings only | 3.15 | 5.04 / 2.41 / 2.02 | 15.1 |
+| + heater temperature (α 0.3) | 3.03 | 4.76 / 2.44 / 1.89 | 7.3 |
+| + melt step, oracle (α 1) | 3.05 | 4.48 / 2.37 / 2.29 | 4.1 |
+| + melt step, oracle (α 0.1) | 2.88 | 4.54 / 2.21 / 1.89 | 10.7 |
+| + both (α 0.3) | 2.95 | 4.31 / 2.39 / 2.16 | 4.3 |
+| shift (from its own curve) | 2.62 | 4.09 / 1.93 / 1.84 | |
+| shift + melt step, oracle (λ 0.3 / 1 / 3) | 2.61 / 2.81 / 3.11 | 4.02 / 1.96 / 1.85 (λ 0.3) | |
+| shift started from the true offset | 2.04 | 2.50 / 1.82 / 1.79 | |
+
+α scales each trace term in the code log-weights. The heater term is also divided by 20, because its 50 samples are strongly correlated. λ weights the melt misfit in the shift fit.
+
+**Why the traces do not help.**
+- **They arrive with the reading.** The melt step does carry the offset. But it comes from the same trial as that trial's final reflectance, and with shared levels the first reading already pins the one-number offset almost as well. Before the first trial there is neither.
+- **Strong trace terms collapse the posterior.** With the melt term at full weight, the effective number of codes after level 1 falls from 15 to 4. The few surviving codes fit the melt time but not the curve near the later targets, so levels 0.5 and 0.75 get worse.
+- **The heater sees the thermal stack, not the offset.** Its 6.9 K code spread comes from parameters that do not set where the film switches.
+
+**Nothing measured before the first trial gives the offset** (leave-one-out ridge to s_R, median |error| in grid points):
+
+| measurement | error |
+|---|---|
+| nothing: the mean offset of the other devices | 6.6 |
+| heater temperature of one pulse, raw or minus the z = 0 prediction (3 amplitudes) | 6.2–6.6 |
+| crystalline spectrum, amorphous spectrum, or both (600–1700 nm) | 6.3–6.4 |
+
+**The film's melting point sets the offset.**
+- Its correlations with s_R: T_m +0.63, SiN heat capacity +0.37, latent heat +0.22, heater–GSST thermal boundary conductance −0.21.
+- The 17 hidden material parameters explain 70 % of its variance linearly.
+- To amorphize, the film must melt, and nothing a device shows below its melting point reveals that point.
+- If the offset were known before the first trial, shift would need 2.04 trials (level 0.25: 2.50 instead of 4.09). That is the ceiling for any pre-trial measurement.
+
+**A protocol chosen on validation devices.**
+- `--split val` takes the first 120 validation chains (chain % 10 = 8). Training uses them only to pick checkpoints.
+- Their true curves come from `readout.py knob --split val` (44 min at 24 workers). Their model curves come from `optical_program.hybrid_curves`, which now computes the optics in a process pool (`workers`), with output identical to before.
+- 105 of the 120 devices pass the contrast cut.
+- Three choices were scanned:
+  - the order of the shared levels;
+  - shift's first pulse: the shared first pulse (the code-averaged chance of a hit), or where its own z = 0 curve is closest to the target (`--shift_start plug`);
+  - the bayes uncertainty widths.
+
+| level order (validation, seed 0) | shift, shared start | shift, own curve | bayes | bisect0 | step0 |
+|---|---|---|---|---|---|
+| 0.25 → 0.5 → 0.75 (Section 18) | 2.70 | 2.60 | 2.95 | 3.58 | **3.50** |
+| 0.25 → 0.75 → 0.5 | 2.71 | 2.56 | 3.11 | 3.48 | 3.54 |
+| 0.5 → 0.25 → 0.75 | 2.57 | 2.52 | **2.72** | 3.65 | 3.88 |
+| 0.5 → 0.75 → 0.25 | 2.59 | **2.50** | 2.78 | 3.62 | 3.83 |
+| 0.75 → 0.25 → 0.5 | 2.61 | 2.61 | 3.07 | **3.45** | 3.80 |
+| 0.75 → 0.5 → 0.25 | 2.64 | 2.63 | 2.90 | 3.47 | 3.77 |
+
+- **Starting in the middle helps the model.** A first trial aimed at the 0.5 level lands on the steep part of the curve, so its reading pins the offset. A first trial aimed at 0.25 often reads "unchanged".
+- **Model-free search does not gain from the order.** Each model-free strategy keeps its own best order.
+- **Shift gains from starting on its own curve.** The code-averaged chance of a hit is flatter than any one device's curve.
+- **Uncertainty widths** (validation, order 0.5 → 0.25 → 0.75):
+  - bayes needs 2.72 trials at Section 18's σ_m 0.02 and σ_lik 0.03;
+  - it needs 2.44–2.51 anywhere in σ_m 0.0025–0.01 and σ_lik 0.0075–0.015;
+  - the best value is at σ_m 0.005, σ_lik 0.01.
+- **Chosen:**
+  - for the model strategies, order 0.5 → 0.25 → 0.75, shift from its own curve, σ_m 0.005 and σ_lik 0.01;
+  - bisect0: 0.75 → 0.25 → 0.5;
+  - step0: unchanged.
+
+**On the test devices** (3 model seeds, mean ± s.d.; 112 devices × 3 levels × 5 noise seeds):
+
+| strategy | Section 18 protocol | chosen on validation | levels 0.25 / 0.5 / 0.75 (chosen) |
+|---|---|---|---|
+| GRU, bayes | 3.16 ± 0.01 | **2.51 ± 0.05** | 2.47 / 3.22 / 1.85 |
+| GRU, shift | 2.87 ± 0.03 | 2.57 ± 0.08 | 2.51 / 3.26 / 1.93 |
+| static network, bayes | 3.29 ± 0.05 | 2.80 ± 0.08 | 2.80 / 3.42 / 2.19 |
+| static network, shift | 3.03 ± 0.11 | 2.88 ± 0.07 | |
+| bisect0 (no model) | 3.55 ± 0.02 | 3.52 ± 0.06 | 3.96 / 2.19 / 4.40 |
+| step0 (no model) | 3.70 ± 0.01 | 3.70 ± 0.01 | |
+| GRU, material known (shift) | 2.22 ± 0.02 | 2.22 ± 0.01 | 2.54 / 2.34 / 1.78 |
+| perfect model (bayes) | 1.52 | 1.52 | 1.68 / 1.47 / 1.42 |
+
+- **Model-based programming falls from 2.87 to 2.51 trials.** The margin over model-free search grows from 19 % to 29 %, and the gap to the material-known case shrinks from 0.65 to 0.29 trials.
+- **The blind level now costs 3.2 trials instead of 4.7–5.2.** It is now the 0.5 level. The other two are as fast as with the material known (2.47 against 2.54, and 1.85 against 1.78).
+- **The time-domain model's lead over the static network grows to 0.29 trials (bayes).** The protocol was chosen for the GRU. With σ and order picked on the test devices, which flatters it, the static network still needs 2.70–2.78.
+- **The Section 13 model does not catch up under the chosen protocol.** It needs bayes 3.65 and shift 3.81, no better than model-free search; its first-pulse bisection gets 3.36.
+- On the validation devices themselves (seed 0), the chosen protocol gives bayes 2.45 and shift 2.51 (before: 2.95 and 2.70). Model-free: bisect0 3.45 at its own order, step0 3.50.
+- **The validation choices repeat for model seeds 1 and 2.**
+  - For bayes, the orders that start at 0.5 are best: 2.74–2.82, against 3.01 for Section 18's order.
+  - Shift gains 0.04–0.18 trials from starting on its own curve.
+  - The best widths are σ_m 0.005–0.01 with σ_lik 0.01.
+  - Model-free search gains from no order except bisect0's 0.75 → 0.25 → 0.5.
+  - Under the chosen protocol, the three seeds give bayes 2.45 / 2.52 / 2.53 on the validation devices (before: 2.95 / 3.01 / 3.01). Scans: `results/optical_program_*_val.json` and logs `results/optical_program_hybrid_amp_R_long_s*_val.log`.
+
+**What this says.**
+- In this simulator, on this knob, **the in-trial traces do not shorten programming.** What matters is where a device's transition sits, mostly set by its melting point. A first trial's final reading reveals that about as well as its melt time, and nothing measured before a trial reveals it.
+- So a fresh device needs one informative trial, and the protocol should make it count: aim the first trial at the middle level and plan from the device's own predicted curve.
+- The time-domain model earns its place by accuracy (Section 18), not by reading traces. That conclusion assumes the simulator's in-pulse signals. GSST dn/dT is not modelled; it would put the film temperature into the in-pulse reflectance and could show the melt more directly (Section 21).
+
+## 20. Problems found while running, and their fixes
 
 - **Drive amplitude missing in the design task.** The drive is normalized per event, and the first design runs did not get log V_max and log P_max. They predicted the pulse shape without its height and lost to the linear model (128 K peak-T error). The amplitude is now part of the static input for every task.
 - **Checkpoint selection on the NLL.** Validation NLL exploded as the network grew overconfident on unseen devices, so the selected checkpoint came from step ~4000. Selection now uses the MAE of the predicted mean.
 - **Early task without a dense loss and without X0.** The first early runs trained only the end-of-sequence heads. The gradient had to cross hundreds of zero-input steps, and the network ignored the observations: identical results at every f. These runs also hid the initial map, which for the 58 % unchanged events is the answer. The early task now gets the initial map and the full trace loss, and reports the forecast error after the observation point.
 
-## 20. Caveats and next steps
+## 21. Caveats and next steps
 
 - **One seed, and training not converged** (Sections 3–17). Validation loss still falls at 20,000 steps; differences below ~10 % between configurations are not resolved. Section 18's long-data models have 3 seeds; their seed-to-seed spread is 0.01–0.11 trials.
 - **Evaluation noise.** Within one noise seed, the strategies draw their readout noise from one shared stream, so a strategy's draws depend on how many trials the strategies before it used. Model-free results move by up to 0.1 trial between runs that differ only in another strategy's settings, so differences below about 0.1 trial are not resolved.
@@ -906,14 +1023,14 @@ As in Section 15, the width grid caps reflectance programming: even the perfect 
   - The camera-band reflectance change is 3–11 % against Aryana's ~23 %.
   - Rim growth of GSST has no data and is sampled over three decades.
   - The Nobile thermal transients are 1.4× slow.
-  - GSST dn/dT is not modelled; it would add a thermal signal to the in-pulse reflectance and could change Sections 5–6.
+  - GSST dn/dT is not modelled; it would add a thermal signal to the in-pulse reflectance and could change Sections 5–6 and the trace result of Section 19.
 - **Drive amplitudes in dataset v2 are set relative to each device's true melting onset.** The amplitude therefore carries some information about the hidden parameters (the factor is random over 0.6–2.2, so not much). The closed-loop study (Section 8) uses a nominal onset instead.
 - **Calibration pulses.** The history in Section 7 is whatever the chain happened to contain. Designing a few pulses to measure the switching threshold, and testing how much they shorten the closed-loop timing error, is the next experiment.
 - **Sections 5–9 treat the heater TCR as hidden.** Section 12 retrains the early and multi-event models with it known, and Section 13 gives the amortized model single-device curves. Sections 8–9's closed-loop numbers are the TCR-hidden case. Still to do: train the history model on trial sequences (Section 9).
 - **The latent code is learned with the simulator's material parameters** (Section 13). Deployment needs none of them, but the decoder carries the simulator's physics: on real devices, any gap between simulator and device must be absorbed by the code fitted from readouts.
 - **Drift is not modelled.** Sections 9–13 read exact X. Sections 15 and 17 read reflectance with 0.005 noise. No loop changes the device between trials, but each SET–RESET cycle may. Section 17 finds that a reflectance level tolerates only about 1 % drift in the delivered power on either knob.
-- **Model accuracy for reflectance levels** (Sections 15, 17 and 18). With the long-pulse data, the model's reflectance error on the amplitude grid is 0.0046 with the material known (0.020 before). What remains is the unknown material: on a fresh device the first level needs 4.7 trials, against 3.0 with the material known. The next step is to infer the code from the in-trial heater and reflectance traces (Section 18).
-- **Uncertainty widths** (σ_m, σ_lik) were set for the Section 13 model. Narrower widths help the stronger model (bayes 3.17 → 2.65 trials) but were tried on the test devices. They should be set on validation devices.
+- **Model accuracy for reflectance levels** (Sections 15, 17–19). With the long-pulse data, the model's reflectance error on the amplitude grid is 0.0046 with the material known (0.020 before). What remains is the unknown material, mostly the melting point. The in-trial traces do not reveal it sooner (Section 19). With the protocol chosen on validation devices, programming takes 2.51 trials, against 2.22 with the material known.
+- **Protocol choices** (level order, shift's first pulse, σ_m and σ_lik) were made on validation devices for R targets on the amplitude knob (Section 19). X targets and the width knob still use Section 18's protocol.
 - **The width knob has not been tested on a grid that resolves its windows** (about 25 ns steps; Section 17).
 - **Partial-state shape** (Section 16):
   - The interventions cover six thick devices.
