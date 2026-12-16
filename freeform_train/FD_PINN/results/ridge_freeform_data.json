@@ -1,0 +1,19 @@
+{
+  "mat": "freeform_data.mat",
+  "target": [
+    400,
+    1200
+  ],
+  "rows": [
+    {
+      "prefix": 400,
+      "lam_rel": 1e-14,
+      "val_mse": 0.03641192715704119,
+      "test_mse": 0.035596745814926764,
+      "test_r2": 0.8949498995636298,
+      "lam_rel_completion": 1e-14,
+      "s_nmse_truncation": 0.580752931529916,
+      "s_nmse_ols": 0.06672908372397311
+    }
+  ]
+}

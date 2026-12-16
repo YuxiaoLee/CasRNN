@@ -19,6 +19,8 @@ dataset/*
 models/
 models_pinn/
 freeform_train/models_pinn/
+freeform_train/FD_PINN/checkpoints/
+freeform_train/FD_PINN/slurm_*.out
 
 # Foundation-model run folders: keep only the small logs / run metadata
 freeform_train/Timer/models_*/*
