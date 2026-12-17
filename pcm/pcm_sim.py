@@ -456,32 +456,35 @@ class Device:
         return X, X - X_start
 
     # ........................................................................ optics
-    def reflectance(self, X, T):
+    def reflectance(self, X, T, c0=0):
         """Area-averaged reflectance over the PCM columns, and the per-column values.
 
-        Averaged over p.probe_band if it is set (a camera-like broadband probe)."""
+        Averaged over p.probe_band if it is set (a camera-like broadband probe). c0: first grid column
+        of the PCM block (non-zero only for the other pixels of pcm_array.ArrayDevice)."""
         lams = np.atleast_1d(np.asarray(self.p.probe_band or (self.p.wavelength,), dtype=float))
-        R_col = self._reflectance_col(X, T, lams[:, None]).mean(0)
+        R_col = self._reflectance_col(X, T, lams[:, None], c0).mean(0)
         return float((R_col * self.dx_p).sum() / self.dx_p.sum()), R_col
 
-    def reflectance_probes(self, X, T):
+    def reflectance_probes(self, X, T, c0=0):
         """Area-averaged reflectance for each extra probe in p.probes, as {name: R}."""
         out = {}
         for name, lams in self.p.probes:
             lams = np.atleast_1d(np.asarray(lams, dtype=float))
-            R_col = self._reflectance_col(X, T, lams[:, None]).mean(0)
+            R_col = self._reflectance_col(X, T, lams[:, None], c0).mean(0)
             out[name] = float((R_col * self.dx_p).sum() / self.dx_p.sum())
         return out
 
-    def _reflectance_col(self, X, T, lam):
-        """Per-column reflectance; lam has shape (n_lambda, 1) and the result (n_lambda, ncol)."""
+    def _reflectance_col(self, X, T, lam, c0=0):
+        """Per-column reflectance; lam has shape (n_lambda, 1) and the result (n_lambda, ncol).
+        The PCM block occupies grid columns c0 .. c0 + nxp."""
         p = self.p
         ncol = self.nxp
-        Tp = T[self.pcm]
+        cs = slice(c0, c0 + ncol)
+        Tp = T[cs, self.jp0:self.jp1]
         npcm = self._pcm_index(X, Tp, lam)
-        Tcol = T[: self.nxp]
+        Tcol = T[cs]
         T_ox = (Tcol * self.ox_cols).sum(1) / self.ox_cols.sum(1)
-        heat_cols = self.heater[: self.nxp]
+        heat_cols = self.heater[cs]
         T_h = (Tcol * heat_cols).sum(1) / heat_cols.sum(1)
         T_box = (Tcol * self.box_cols).sum(1) / self.box_cols.sum(1)
         n_sin = self._passive_nk("sin", lam, p.n_sin)
