@@ -1004,6 +1004,29 @@ Section 18 left one open problem: on a fresh device, the model knows the shape o
   - Model-free search gains from no order except bisect0's 0.75 → 0.25 → 0.5.
   - Under the chosen protocol, the three seeds give bayes 2.45 / 2.52 / 2.53 on the validation devices (before: 2.95 / 3.01 / 3.01). Scans: `results/optical_program_*_val.json` and logs `results/optical_program_hybrid_amp_R_long_s*_val.log`.
 
+**Other targets and the width knob.** The same validation scans, run for X targets on both knobs and for R targets on the width knob:
+- **X targets, amplitude knob** (exact readout, 3 seeds on validation). Section 18's protocol is kept; on the test devices bayes needs 1.56 ± 0.03, as before.
+  - The level order changes bayes by at most 0.09 trials. Section 18's order is the best (1.64); starting at the near-onset level X* = 0.75 is the worst (1.73).
+  - The widths change it by at most 0.07 (1.62–1.69).
+  - Shift's first pulse changes it by 0.02.
+- **X targets, width knob** (seed 0). Section 18's order is again best on validation (bayes 2.16; others 2.17–2.27), and the widths are flat (2.16–2.25). Section 18's protocol is kept (test: bayes 1.84).
+- **R targets, width knob** (seed 0). The amplitude-knob choices carry over.
+  - On validation, starting at 0.5 brings bayes from 4.60 to 4.36, and the chosen widths bring it to 4.22 (the best, σ_lik 0.015, gives 4.10).
+  - Model-free search stays at 4.63–4.76 in every order.
+  - The validation devices' true curves on this grid come from `readout.py curves --split val` (52 min at 24 workers).
+
+| width knob, R targets (test, seed 0; best of shift and bayes) | Section 18 protocol | chosen on validation |
+|---|---|---|
+| GRU | 4.73 | **4.29** |
+| static network | 4.91 | 4.62 |
+| Section 13 model | 4.87 | 4.42 |
+| bisect0 / step0 (no model; own best validation order) | 4.84 / 5.29 | 4.85 / 5.31 |
+| GRU, material known (shift) | 4.32 | 4.10 |
+| perfect model (bayes) | 3.55 | 3.52 |
+
+- **On the width knob, model-based programming now beats model-free search by 11 %** (4.29 against 4.82), where Section 18 found 2 %.
+- The grid still caps it: even the perfect model needs 3.52 trials.
+
 **What this says.**
 - In this simulator, on this knob, **the in-trial traces do not shorten programming.** What matters is where a device's transition sits, mostly set by its melting point. A first trial's final reading reveals that about as well as its melt time, and nothing measured before a trial reveals it.
 - So a fresh device needs one informative trial, and the protocol should make it count: aim the first trial at the middle level and plan from the device's own predicted curve.
@@ -1030,7 +1053,7 @@ Section 18 left one open problem: on a fresh device, the model knows the shape o
 - **The latent code is learned with the simulator's material parameters** (Section 13). Deployment needs none of them, but the decoder carries the simulator's physics: on real devices, any gap between simulator and device must be absorbed by the code fitted from readouts.
 - **Drift is not modelled.** Sections 9–13 read exact X. Sections 15 and 17 read reflectance with 0.005 noise. No loop changes the device between trials, but each SET–RESET cycle may. Section 17 finds that a reflectance level tolerates only about 1 % drift in the delivered power on either knob.
 - **Model accuracy for reflectance levels** (Sections 15, 17–19). With the long-pulse data, the model's reflectance error on the amplitude grid is 0.0046 with the material known (0.020 before). What remains is the unknown material, mostly the melting point. The in-trial traces do not reveal it sooner (Section 19). With the protocol chosen on validation devices, programming takes 2.51 trials, against 2.22 with the material known.
-- **Protocol choices** (level order, shift's first pulse, σ_m and σ_lik) were made on validation devices for R targets on the amplitude knob (Section 19). X targets and the width knob still use Section 18's protocol.
+- **Protocol choices** (level order, shift's first pulse, σ_m and σ_lik) were made on validation devices (Section 19). R targets use one protocol on both knobs. X targets keep Section 18's, which the scan found as good as any. The width-knob results are from one model seed.
 - **The width knob has not been tested on a grid that resolves its windows** (about 25 ns steps; Section 17).
 - **Partial-state shape** (Section 16):
   - The interventions cover six thick devices.

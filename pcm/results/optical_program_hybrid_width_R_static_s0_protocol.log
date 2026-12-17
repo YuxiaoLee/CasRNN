@@ -1,0 +1,11 @@
+model R(end time), true code: MAE 0.0090 (median 0.0000)
+model R(end time), z = 0: MAE 0.0150 (median 0.0000)
+devices kept: 112 of 120; targets reachable on the grid: 0.732 0.729 0.738 0.717 0.741
+[model]
+strategy  hit<=1  <=2   <=3   <=4   <=8   mean trials (miss = 9)  wrong stops | reachable targets: <=8, mean
+bisect    0.39  0.44  0.50  0.54  0.64   4.64 (median 4)   0.061   | 0.88  3.04   [by thickness <=8: 50-100 nm 0.59 100-200 nm 0.63 200-400 nm 0.70]
+shift     0.34  0.45  0.51  0.56  0.61   4.75 (median 3)   0.071   | 0.83  3.19   [by thickness <=8: 50-100 nm 0.57 100-200 nm 0.58 200-400 nm 0.66]
+bayes     0.34  0.46  0.53  0.58  0.62   4.62 (median 3)   0.059   | 0.85  3.01   [by thickness <=8: 50-100 nm 0.56 100-200 nm 0.60 200-400 nm 0.69]
+bisect0   0.33  0.40  0.47  0.53  0.64   4.86 (median 4)   0.057   | 0.87  3.34   [by thickness <=8: 50-100 nm 0.56 100-200 nm 0.62 200-400 nm 0.71]
+step0     0.29  0.32  0.40  0.43  0.64   5.19 (median 5)   0.070   | 0.88  3.79   [by thickness <=8: 50-100 nm 0.59 100-200 nm 0.64 200-400 nm 0.69]
+-> /home/yuxiao/Yuxiao Li/Cas_RNN/pcm/results/optical_program_latent_dz4_b0.001_s0_static_long_hybrid_R_shared_order0.5-0.25-0.75_shiftplug_sm0.005_sl0.01.json (3 s)
