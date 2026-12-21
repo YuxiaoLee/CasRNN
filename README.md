@@ -26,9 +26,9 @@ backbones, on four datasets.
 
 | Path | What it is |
 |---|---|
-| `model/` | All architectures: `RNN`, `SegRNN`, `PatchTST` (RevIN + patching), their `BA_*` variants, `PatchTST_CA` (time + channel attention), `BA_Patch_dual` (time + spectrum branches), `Dual_patchtst` (time series + 64×64 geometry image via FiLM), `PINN_damped_osc`, `FD_PINN` (frequency-domain PINN), early attention / seq2seq experiments |
+| `model/` | All architectures: `RNN`, `SegRNN`, `PatchTST` (RevIN + patching), their `BA_*` variants, `PatchTST_CA` (time + channel attention), `BA_Patch_dual` (time + spectrum branches), `Dual_patchtst` (time series + 64×64 geometry image via FiLM), `PINN_damped_osc`, `FD_PINN` (frequency-domain PINN), `GeoCNN` (structure image → S(f), and its fusion with the window), early attention / seq2seq experiments |
 | `dataset_process/` | `EMDataset` loader for every `.mat` dataset; on-the-fly OptoLLM (1M) trace generator and its checks |
-| `freeform_train/` | **Main line.** Freeform metasurface, 3 channels (xx, xy, yy). One folder per model family: `PatchTST/` (cascade, ridge-residual), `BA_PatchTST/` (BA / dual-branch), `Stru+time/` (time + geometry image), `GRU/`, `PINN/`, `FD_PINN/`, `Timer/` (Sundial / Timer / TimesFM / MOMENT / TimeMoE fine-tuning) |
+| `freeform_train/` | **Main line.** Freeform metasurface, 3 channels (xx, xy, yy). One folder per model family: `PatchTST/` (cascade, ridge-residual), `BA_PatchTST/` (BA / dual-branch), `Stru+time/` (time + geometry image), `GRU/`, `PINN/`, `FD_PINN/`, `GeoCNN/`, `Timer/` (Sundial / Timer / TimesFM / MOMENT / TimeMoE fine-tuning) |
 | `meta_train/` | Dielectric metamaterial (single channel): RNN, SegRNN, PatchTST and BA variants, plus the 2024 seq2seq / attention experiments and the reference cascaded-GRU models (`fully_trained_model/`) |
 | `graphene_train/` | Graphene dataset (single channel, length 600), the same model families |
 | `utils/` | Analysis: FFT ↔ S-parameter recovery, ACF/PACF, SVD / FID mode fits, OLS baselines, prefix-length sweep, batch-attention check. Small result figures are in `utils/results/` and `utils/figs/` |
@@ -134,6 +134,23 @@ python freeform_train/FD_PINN/check_operator.py   # operator vs stored traces (f
 python freeform_train/FD_PINN/train.py            # one run: --mat, --prefix (window), --head free for the ablation
 python freeform_train/FD_PINN/sweep.py --mat dataset/freeform_data_deembed20fs.mat   # every window, next to ridge
 sbatch freeform_train/FD_PINN/run_fd_pinn.sbatch   # benchmark + sweep on Explorer's gpu-short
+```
+
+**Geometry model** (`model/GeoCNN.py`, `freeform_train/GeoCNN/`). A CNN reads each structure's 64×64
+image and predicts its spectrum S(f) on the same 50 in-band bins, so the geometry alone gives a trace
+with no simulation. It uses the cell's exact symmetries: the cell is periodic (circular padding, random
+shifts), and a 180° rotation leaves the response unchanged. Its targets are recovered from the stored
+traces through the operator, and three cross-fitted CNNs give every fitting structure a prediction from
+a CNN that never saw it. The sweep combines the geometry with the observed window in two ways and scores
+both as the FD-PINN is scored: the FD-PINN whose correction also sees the CNN's spectrum (32 leading
+principal components; it starts as the FD-PINN, with the geometry weights at zero), and a Gaussian update
+of the CNN's spectrum with the window through the exact operator.
+
+```bash
+python freeform_train/GeoCNN/train.py    # three cross-fitted CNNs on the 20 fs file; geometry-only scores
+python freeform_train/GeoCNN/sweep.py    # both fusions at every window, next to ridge and the FD-PINN
+python freeform_train/GeoCNN/sweep.py --mat dataset/freeform_data.mat --prefixes 400   # report benchmark
+sbatch freeform_train/GeoCNN/run_geo_cnn.sbatch   # all of it on Explorer's gpu-short
 ```
 
 The dielectric and graphene scripts use paths relative to the repo root:
