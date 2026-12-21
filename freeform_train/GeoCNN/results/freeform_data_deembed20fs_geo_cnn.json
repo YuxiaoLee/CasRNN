@@ -1,0 +1,111 @@
+{
+  "tag": "freeform_data_deembed20fs_geo_cnn",
+  "mat": "freeform_data_deembed20fs.mat",
+  "deembed_fs": 20.0,
+  "frame_fs": 20.0,
+  "target": [
+    400,
+    1200
+  ],
+  "target_fs": [
+    40.00973875609605,
+    120.02921626828814
+  ],
+  "n_fit": 45000,
+  "n_val": 5000,
+  "n_test": 10000,
+  "folds": [
+    {
+      "fold": 0,
+      "best_epoch": 40,
+      "val_nmse": 0.0950213541194968,
+      "hold_nmse": 0.09523608784859466,
+      "n_hold": 15000,
+      "n_params": 3079948
+    },
+    {
+      "fold": 1,
+      "best_epoch": 39,
+      "val_nmse": 0.0961167035675637,
+      "hold_nmse": 0.09619263592557936,
+      "n_hold": 15000,
+      "n_params": 3079948
+    },
+    {
+      "fold": 2,
+      "best_epoch": 38,
+      "val_nmse": 0.09574493147405487,
+      "hold_nmse": 0.09601536865774934,
+      "n_hold": 15000,
+      "n_params": 3079948
+    }
+  ],
+  "args": {
+    "mat": "dataset/freeform_data_deembed20fs.mat",
+    "frame_fs": 20.0,
+    "tg_start": 400,
+    "tg_end": 1200,
+    "folds": 3,
+    "fold": "all",
+    "rerun": false,
+    "width": 32,
+    "blocks": 2,
+    "hidden": 512,
+    "dropout": 0.1,
+    "aug": "c2",
+    "epochs": 40,
+    "batch_size": 128,
+    "lr": 0.002,
+    "weight_decay": 0.0001,
+    "val_frac": 0.1,
+    "seed": 42,
+    "max_train": 0,
+    "no_tta": false,
+    "threads": 0,
+    "device": "auto",
+    "tag": null,
+    "out_dir": "/projects/Liu_Group/Drew_Mozinski/CasRNN/freeform_train/GeoCNN",
+    "input_file": "/projects/Liu_Group/Drew_Mozinski/CasRNN/dataset/input_fs.txt",
+    "max_time": 200.0,
+    "taper_ratio": 0.2
+  },
+  "val": {
+    "s_nmse_valid_bins": 0.08771245351012005,
+    "tta": true
+  },
+  "out_of_fold": {
+    "s_nmse_valid_bins": 0.09581453058737995
+  },
+  "test": {
+    "s_nmse_flat": 0.11731582556917426,
+    "s_nmse_model": 0.11731582556917429,
+    "s_nmse_flat_per_channel": [
+      0.1057934014376442,
+      0.19743463494113686,
+      0.1056839207587787
+    ],
+    "target": {
+      "mse": 0.027189266436068622,
+      "zero_mse": 0.039529261781901574,
+      "r2": 0.3121736857601223,
+      "block_nmse": [
+        0.6351724732757418,
+        0.9678053870558432,
+        0.994592771625929,
+        0.9750708460441521
+      ],
+      "channel_mse": [
+        0.032159297876983045,
+        0.016729813238866055,
+        0.032678688192356746
+      ]
+    },
+    "flat_band_thz": [
+      304.9257600598844,
+      449.8904656621244
+    ]
+  },
+  "recovery_worst_rel_error": 3.53886998777559e-07,
+  "n_valid_bins": 49,
+  "minutes_last_run": 45.122559177875516
+}

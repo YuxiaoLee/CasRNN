@@ -1,0 +1,135 @@
+[data] dataset/freeform_data_deembed20fs.mat: train (50000, 3, 2000)  test (10000, 3, 2000)  images (64, 64)  de-embedded by 20 fs; spectra on 49 of 50 bins (254.9-494.9 THz) reproduce the traces to 3.5e-07 (worst relative error); model frame: de-embedded by 20 fs; device cuda
+[model] GeoCNN width 32 (x1, x2, x4, x8), 2 blocks per stage, hidden 512, dropout 0.1; augmentation c2; 3 cross-fitted CNNs on 45000 fitting structures, validation 5000, test 10000
+[fold 0] CNN on 30000 fitting structures; it predicts the other 15000 (out of fold)
+[fold 0] epoch   0  (mean spectrum)  val |dS|^2 0.14703  NMSE 0.7087
+[fold 0] epoch   1  train 0.12073  val 0.11451  NMSE 0.5520  lr 4.6e-04  24s
+[fold 0] epoch   2  train 0.08394  val 0.08640  NMSE 0.4165  lr 1.1e-03  21s
+[fold 0] epoch   3  train 0.06627  val 0.07333  NMSE 0.3535  lr 1.7e-03  21s
+[fold 0] epoch   4  train 0.05661  val 0.05663  NMSE 0.2730  lr 2.0e-03  21s
+[fold 0] epoch   5  train 0.04960  val 0.04796  NMSE 0.2312  lr 2.0e-03  21s
+[fold 0] epoch   6  train 0.04445  val 0.04406  NMSE 0.2124  lr 2.0e-03  21s
+[fold 0] epoch   7  train 0.04124  val 0.04164  NMSE 0.2007  lr 2.0e-03  21s
+[fold 0] epoch   8  train 0.03821  val 0.03885  NMSE 0.1873  lr 1.9e-03  21s
+[fold 0] epoch   9  train 0.03622  val 0.03546  NMSE 0.1709  lr 1.9e-03  21s
+[fold 0] epoch  10  train 0.03444  val 0.03621  NMSE 0.1745  lr 1.9e-03  21s
+[fold 0] epoch  11  train 0.03311  val 0.03348  NMSE 0.1614  lr 1.8e-03  21s
+[fold 0] epoch  12  train 0.03158  val 0.03235  NMSE 0.1560  lr 1.8e-03  21s
+[fold 0] epoch  13  train 0.03044  val 0.03300  NMSE 0.1591  lr 1.7e-03  21s
+[fold 0] epoch  14  train 0.02921  val 0.03065  NMSE 0.1477  lr 1.6e-03  21s
+[fold 0] epoch  15  train 0.02837  val 0.02962  NMSE 0.1428  lr 1.6e-03  21s
+[fold 0] epoch  16  train 0.02717  val 0.02789  NMSE 0.1345  lr 1.5e-03  21s
+[fold 0] epoch  17  train 0.02673  val 0.02827  NMSE 0.1363  lr 1.4e-03  21s
+[fold 0] epoch  18  train 0.02576  val 0.02784  NMSE 0.1342  lr 1.3e-03  21s
+[fold 0] epoch  19  train 0.02490  val 0.02716  NMSE 0.1309  lr 1.3e-03  21s
+[fold 0] epoch  20  train 0.02426  val 0.02770  NMSE 0.1335  lr 1.2e-03  21s
+[fold 0] epoch  21  train 0.02386  val 0.02603  NMSE 0.1255  lr 1.1e-03  21s
+[fold 0] epoch  22  train 0.02314  val 0.02526  NMSE 0.1218  lr 1.0e-03  21s
+[fold 0] epoch  23  train 0.02250  val 0.02470  NMSE 0.1191  lr 9.1e-04  21s
+[fold 0] epoch  24  train 0.02202  val 0.02456  NMSE 0.1184  lr 8.3e-04  21s
+[fold 0] epoch  25  train 0.02147  val 0.02381  NMSE 0.1148  lr 7.4e-04  21s
+[fold 0] epoch  26  train 0.02090  val 0.02377  NMSE 0.1146  lr 6.6e-04  21s
+[fold 0] epoch  27  train 0.02047  val 0.02338  NMSE 0.1127  lr 5.8e-04  21s
+[fold 0] epoch  28  train 0.02003  val 0.02333  NMSE 0.1125  lr 5.0e-04  21s
+[fold 0] epoch  29  train 0.01963  val 0.02283  NMSE 0.1101  lr 4.3e-04  21s
+[fold 0] epoch  30  train 0.01929  val 0.02255  NMSE 0.1087  lr 3.6e-04  21s
+[fold 0] epoch  31  train 0.01891  val 0.02238  NMSE 0.1079  lr 2.9e-04  21s
+[fold 0] epoch  32  train 0.01864  val 0.02222  NMSE 0.1071  lr 2.4e-04  21s
+[fold 0] epoch  33  train 0.01838  val 0.02201  NMSE 0.1061  lr 1.8e-04  21s
+[fold 0] epoch  34  train 0.01817  val 0.02188  NMSE 0.1055  lr 1.4e-04  21s
+[fold 0] epoch  35  train 0.01789  val 0.02180  NMSE 0.1051  lr 9.5e-05  21s
+[fold 0] epoch  36  train 0.01779  val 0.02173  NMSE 0.1048  lr 6.2e-05  21s
+[fold 0] epoch  37  train 0.01765  val 0.02162  NMSE 0.1042  lr 3.6e-05  21s
+[fold 0] epoch  38  train 0.01758  val 0.02162  NMSE 0.1042  lr 1.7e-05  21s
+[fold 0] epoch  39  train 0.01749  val 0.02161  NMSE 0.1041  lr 5.8e-06  21s
+[fold 0] epoch  40  train 0.01746  val 0.02160  NMSE 0.1041  lr 2.0e-06  21s
+[fold 0] best epoch 40: S(f) NMSE 0.0950 on validation, 0.0952 on its 15000 held-out structures (valid bins, symmetric views; 15.0 min)
+[fold 1] CNN on 30000 fitting structures; it predicts the other 15000 (out of fold)
+[fold 1] epoch   0  (mean spectrum)  val |dS|^2 0.14702  NMSE 0.7087
+[fold 1] epoch   1  train 0.11957  val 0.10311  NMSE 0.4970  lr 4.6e-04  21s
+[fold 1] epoch   2  train 0.08500  val 0.08848  NMSE 0.4265  lr 1.1e-03  21s
+[fold 1] epoch   3  train 0.06603  val 0.06799  NMSE 0.3277  lr 1.7e-03  21s
+[fold 1] epoch   4  train 0.05624  val 0.05501  NMSE 0.2652  lr 2.0e-03  21s
+[fold 1] epoch   5  train 0.04906  val 0.05023  NMSE 0.2421  lr 2.0e-03  21s
+[fold 1] epoch   6  train 0.04469  val 0.04651  NMSE 0.2242  lr 2.0e-03  21s
+[fold 1] epoch   7  train 0.04078  val 0.03987  NMSE 0.1922  lr 2.0e-03  21s
+[fold 1] epoch   8  train 0.03820  val 0.03707  NMSE 0.1787  lr 1.9e-03  21s
+[fold 1] epoch   9  train 0.03611  val 0.03592  NMSE 0.1731  lr 1.9e-03  21s
+[fold 1] epoch  10  train 0.03411  val 0.03590  NMSE 0.1731  lr 1.9e-03  21s
+[fold 1] epoch  11  train 0.03263  val 0.03307  NMSE 0.1594  lr 1.8e-03  21s
+[fold 1] epoch  12  train 0.03136  val 0.03175  NMSE 0.1531  lr 1.8e-03  21s
+[fold 1] epoch  13  train 0.03026  val 0.03171  NMSE 0.1529  lr 1.7e-03  21s
+[fold 1] epoch  14  train 0.02910  val 0.03148  NMSE 0.1518  lr 1.6e-03  21s
+[fold 1] epoch  15  train 0.02808  val 0.02908  NMSE 0.1402  lr 1.6e-03  21s
+[fold 1] epoch  16  train 0.02732  val 0.02915  NMSE 0.1405  lr 1.5e-03  21s
+[fold 1] epoch  17  train 0.02627  val 0.02772  NMSE 0.1336  lr 1.4e-03  21s
+[fold 1] epoch  18  train 0.02564  val 0.02762  NMSE 0.1332  lr 1.3e-03  21s
+[fold 1] epoch  19  train 0.02486  val 0.02652  NMSE 0.1278  lr 1.3e-03  21s
+[fold 1] epoch  20  train 0.02422  val 0.02609  NMSE 0.1258  lr 1.2e-03  21s
+[fold 1] epoch  21  train 0.02363  val 0.02541  NMSE 0.1225  lr 1.1e-03  21s
+[fold 1] epoch  22  train 0.02291  val 0.02550  NMSE 0.1229  lr 1.0e-03  21s
+[fold 1] epoch  23  train 0.02240  val 0.02489  NMSE 0.1200  lr 9.1e-04  21s
+[fold 1] epoch  24  train 0.02183  val 0.02450  NMSE 0.1181  lr 8.3e-04  21s
+[fold 1] epoch  25  train 0.02138  val 0.02423  NMSE 0.1168  lr 7.4e-04  21s
+[fold 1] epoch  26  train 0.02083  val 0.02375  NMSE 0.1145  lr 6.6e-04  21s
+[fold 1] epoch  27  train 0.02041  val 0.02364  NMSE 0.1139  lr 5.8e-04  21s
+[fold 1] epoch  28  train 0.01996  val 0.02311  NMSE 0.1114  lr 5.0e-04  21s
+[fold 1] epoch  29  train 0.01960  val 0.02316  NMSE 0.1116  lr 4.3e-04  21s
+[fold 1] epoch  30  train 0.01925  val 0.02287  NMSE 0.1103  lr 3.6e-04  21s
+[fold 1] epoch  31  train 0.01892  val 0.02250  NMSE 0.1085  lr 2.9e-04  21s
+[fold 1] epoch  32  train 0.01859  val 0.02239  NMSE 0.1079  lr 2.4e-04  21s
+[fold 1] epoch  33  train 0.01834  val 0.02233  NMSE 0.1076  lr 1.8e-04  21s
+[fold 1] epoch  34  train 0.01811  val 0.02210  NMSE 0.1065  lr 1.4e-04  21s
+[fold 1] epoch  35  train 0.01789  val 0.02200  NMSE 0.1060  lr 9.5e-05  21s
+[fold 1] epoch  36  train 0.01768  val 0.02190  NMSE 0.1056  lr 6.2e-05  21s
+[fold 1] epoch  37  train 0.01759  val 0.02187  NMSE 0.1054  lr 3.6e-05  21s
+[fold 1] epoch  38  train 0.01754  val 0.02185  NMSE 0.1053  lr 1.7e-05  21s
+[fold 1] epoch  39  train 0.01740  val 0.02184  NMSE 0.1053  lr 5.8e-06  21s
+[fold 1] epoch  40  train 0.01741  val 0.02185  NMSE 0.1053  lr 2.0e-06  21s
+[fold 1] best epoch 39: S(f) NMSE 0.0961 on validation, 0.0962 on its 15000 held-out structures (valid bins, symmetric views; 14.8 min)
+[fold 2] CNN on 30000 fitting structures; it predicts the other 15000 (out of fold)
+[fold 2] epoch   0  (mean spectrum)  val |dS|^2 0.14702  NMSE 0.7087
+[fold 2] epoch   1  train 0.11922  val 0.10181  NMSE 0.4908  lr 4.6e-04  21s
+[fold 2] epoch   2  train 0.08456  val 0.08079  NMSE 0.3894  lr 1.1e-03  21s
+[fold 2] epoch   3  train 0.06603  val 0.07039  NMSE 0.3393  lr 1.7e-03  21s
+[fold 2] epoch   4  train 0.05609  val 0.05773  NMSE 0.2783  lr 2.0e-03  21s
+[fold 2] epoch   5  train 0.04926  val 0.04868  NMSE 0.2346  lr 2.0e-03  21s
+[fold 2] epoch   6  train 0.04429  val 0.04269  NMSE 0.2058  lr 2.0e-03  21s
+[fold 2] epoch   7  train 0.04100  val 0.04028  NMSE 0.1942  lr 2.0e-03  21s
+[fold 2] epoch   8  train 0.03817  val 0.03840  NMSE 0.1851  lr 1.9e-03  21s
+[fold 2] epoch   9  train 0.03594  val 0.03704  NMSE 0.1785  lr 1.9e-03  21s
+[fold 2] epoch  10  train 0.03433  val 0.03446  NMSE 0.1661  lr 1.9e-03  21s
+[fold 2] epoch  11  train 0.03275  val 0.03327  NMSE 0.1604  lr 1.8e-03  21s
+[fold 2] epoch  12  train 0.03130  val 0.03148  NMSE 0.1517  lr 1.8e-03  21s
+[fold 2] epoch  13  train 0.03028  val 0.03057  NMSE 0.1474  lr 1.7e-03  21s
+[fold 2] epoch  14  train 0.02912  val 0.03000  NMSE 0.1446  lr 1.6e-03  21s
+[fold 2] epoch  15  train 0.02812  val 0.03036  NMSE 0.1463  lr 1.6e-03  21s
+[fold 2] epoch  16  train 0.02721  val 0.02855  NMSE 0.1376  lr 1.5e-03  21s
+[fold 2] epoch  17  train 0.02625  val 0.02826  NMSE 0.1362  lr 1.4e-03  21s
+[fold 2] epoch  18  train 0.02550  val 0.02680  NMSE 0.1292  lr 1.3e-03  21s
+[fold 2] epoch  19  train 0.02489  val 0.02718  NMSE 0.1310  lr 1.3e-03  21s
+[fold 2] epoch  20  train 0.02421  val 0.02607  NMSE 0.1257  lr 1.2e-03  21s
+[fold 2] epoch  21  train 0.02366  val 0.02563  NMSE 0.1235  lr 1.1e-03  21s
+[fold 2] epoch  22  train 0.02298  val 0.02556  NMSE 0.1232  lr 1.0e-03  21s
+[fold 2] epoch  23  train 0.02242  val 0.02484  NMSE 0.1197  lr 9.1e-04  21s
+[fold 2] epoch  24  train 0.02188  val 0.02443  NMSE 0.1178  lr 8.3e-04  21s
+[fold 2] epoch  25  train 0.02122  val 0.02390  NMSE 0.1152  lr 7.4e-04  21s
+[fold 2] epoch  26  train 0.02079  val 0.02379  NMSE 0.1147  lr 6.6e-04  21s
+[fold 2] epoch  27  train 0.02040  val 0.02372  NMSE 0.1143  lr 5.8e-04  21s
+[fold 2] epoch  28  train 0.02009  val 0.02322  NMSE 0.1119  lr 5.0e-04  21s
+[fold 2] epoch  29  train 0.01959  val 0.02304  NMSE 0.1111  lr 4.3e-04  21s
+[fold 2] epoch  30  train 0.01916  val 0.02259  NMSE 0.1089  lr 3.6e-04  21s
+[fold 2] epoch  31  train 0.01886  val 0.02253  NMSE 0.1086  lr 2.9e-04  21s
+[fold 2] epoch  32  train 0.01856  val 0.02259  NMSE 0.1089  lr 2.4e-04  21s
+[fold 2] epoch  33  train 0.01829  val 0.02222  NMSE 0.1071  lr 1.8e-04  21s
+[fold 2] epoch  34  train 0.01799  val 0.02210  NMSE 0.1065  lr 1.4e-04  21s
+[fold 2] epoch  35  train 0.01783  val 0.02201  NMSE 0.1061  lr 9.5e-05  21s
+[fold 2] epoch  36  train 0.01770  val 0.02190  NMSE 0.1055  lr 6.2e-05  21s
+[fold 2] epoch  37  train 0.01757  val 0.02187  NMSE 0.1054  lr 3.6e-05  21s
+[fold 2] epoch  38  train 0.01744  val 0.02181  NMSE 0.1051  lr 1.7e-05  21s
+[fold 2] epoch  39  train 0.01747  val 0.02182  NMSE 0.1052  lr 5.8e-06  21s
+[fold 2] epoch  40  train 0.01739  val 0.02182  NMSE 0.1052  lr 2.0e-06  21s
+[fold 2] best epoch 38: S(f) NMSE 0.0957 on validation, 0.0960 on its 15000 held-out structures (valid bins, symmetric views; 14.7 min)
+[cnn] S(f) NMSE over the valid bins: out of fold 0.0958 (single CNNs), validation 0.0877 (mean of the 3 CNNs, symmetric views)
+[test] no simulation: S(f) NMSE over 305-450 THz 0.1173 (through the operator trace: 0.1173); per channel xx/xy/yy 0.1058 / 0.1974 / 0.1057
+[test] no simulation: target y[400:1200] R2 0.3122  block NMSE 0.635 0.968 0.995 0.975
+[saved] results/freeform_data_deembed20fs_geo_cnn.json  logs/freeform_data_deembed20fs_geo_cnn.txt  checkpoints/freeform_data_deembed20fs_geo_cnn_fold*.pt  predictions/freeform_data_deembed20fs_geo_cnn.npz
