@@ -1,0 +1,40 @@
+  Q210/cal_none_L00: 52.2 s
+Q210 dx 5 nm: lambda0 1528.80 nm, Q 172.2, resid 2.9e-02
+  Q210/cal_none_L00: 298.0 s
+Q210 dx 2.5 nm: lambda0 1528.59 nm, Q 172.3, resid 2.9e-02
+Traceback (most recent call last):
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/tv_fdtd/meta/mesh_check.py", line 26, in <module>
+    w, G, res = S.level0(fdtd, cav)
+                ^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/tv_fdtd/meta/screen2d.py", line 258, in level0
+    r = simulate(fdtd, cav, cal_tag('none', 0, False), config='uniform', wp2=0.0, gamma=GAMMA,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/tv_fdtd/meta/screen2d.py", line 167, in simulate
+    build(fdtd, cav, **kw)
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/tv_fdtd/meta/screen2d.py", line 112, in build
+    blocks, pumped = regions(cav)
+                     ^^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/tv_fdtd/meta/screen2d.py", line 76, in regions
+    assert hn > TOP_CELLS
+           ^^^^^^^^^^^^^^
+AssertionError
+Traceback (most recent call last):
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/tv_fdtd/meta/mesh_check.py", line 26, in <module>
+    w, G, res = S.level0(fdtd, cav)
+                ^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/tv_fdtd/meta/screen2d.py", line 258, in level0
+    r = simulate(fdtd, cav, cal_tag('none', 0, False), config='uniform', wp2=0.0, gamma=GAMMA,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/tv_fdtd/meta/screen2d.py", line 167, in simulate
+    build(fdtd, cav, **kw)
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/tv_fdtd/meta/screen2d.py", line 112, in build
+    blocks, pumped = regions(cav)
+                     ^^^^^^^^^^^^
+  File "/home/yuxiao/Yuxiao Li/Cas_RNN/tv_fdtd/meta/screen2d.py", line 76, in regions
+    assert hn > TOP_CELLS
+           ^^^^^^^^^^^^^^
+AssertionError
+  Q740/cal_none_L00: 159.8 s
+Q740 dx 5 nm: lambda0 1535.14 nm, Q 631.6, resid 6.0e-02
+  Q740/cal_none_L00: 660.3 s
+Q740 dx 2.5 nm: lambda0 1534.93 nm, Q 632.0, resid 6.0e-02

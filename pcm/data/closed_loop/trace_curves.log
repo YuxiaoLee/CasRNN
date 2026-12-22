@@ -1,0 +1,13 @@
+  trace curves: 10 / 120 devices (94 s)
+  trace curves: 20 / 120 devices (188 s)
+  trace curves: 30 / 120 devices (282 s)
+  trace curves: 40 / 120 devices (375 s)
+  trace curves: 50 / 120 devices (469 s)
+  trace curves: 60 / 120 devices (563 s)
+  trace curves: 70 / 120 devices (657 s)
+  trace curves: 80 / 120 devices (751 s)
+  trace curves: 90 / 120 devices (845 s)
+  trace curves: 100 / 120 devices (938 s)
+  trace curves: 110 / 120 devices (1032 s)
+  trace curves: 120 / 120 devices (1126 s)
+-> /home/yuxiao/Yuxiao Li/Cas_RNN/pcm/data/closed_loop/trace_curves_120_latent_dz4_b0.001_s0_long_amp_20us.npz

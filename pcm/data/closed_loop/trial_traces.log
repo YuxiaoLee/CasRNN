@@ -1,0 +1,67 @@
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/trial_traces.py:41: RuntimeWarning: overflow encountered in cast
+  return d, i, ev["trace"].astype(np.float16), ev["Xf_mean"], ev["R_final"]
+  1000 / 18120 (143 s)
+  2000 / 18120 (300 s)
+  3000 / 18120 (483 s)
+  4000 / 18120 (629 s)
+  5000 / 18120 (794 s)
+  6000 / 18120 (935 s)
+  7000 / 18120 (1096 s)
+  8000 / 18120 (1271 s)
+  9000 / 18120 (1418 s)
+  10000 / 18120 (1555 s)
+  11000 / 18120 (1670 s)
+  12000 / 18120 (1799 s)
+  13000 / 18120 (1939 s)
+  14000 / 18120 (2115 s)
+  15000 / 18120 (2257 s)
+  16000 / 18120 (2445 s)
+  17000 / 18120 (2601 s)
+  18000 / 18120 (2747 s)
+-> /home/yuxiao/Yuxiao Li/Cas_RNN/pcm/data/closed_loop/trial_traces_amp_20us_120.npz (2771 s)

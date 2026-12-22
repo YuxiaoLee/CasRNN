@@ -1,0 +1,56 @@
+[2026-12-20 03:54:15] compare _A
+48 test runs on 24 calibrated geometries
+tcmt_poles cut50: 0.0022 late 0.034 spec 0.037 cut100: 0.0074 late 0.038 spec 0.066 cut200: 0.0248 late 0.032 spec 0.162 cut300: 0.0341 late 0.035 spec 0.203
+tcmt_ports cut50: 0.0003 late 0.004 spec 0.011 cut100: 0.0010 late 0.004 spec 0.020 cut200: 0.0038 late 0.002 spec 0.026 cut300: 0.0036 late 0.001 spec 0.019
+mpm_pre cut50: 0.0480 late 0.774 spec 0.228 cut100: 0.1461 late 1.123 spec 0.424 cut200: 0.4722 late 1.617 spec 0.636 cut300: 1.1234 late 1.963 spec 0.921
+gru_A on 48 runs: cut50: 0.8124 late 1.000 cut100: 0.5902 late 1.001 cut200: 0.7085 late 1.000 cut300: 0.6421 late 1.000
+gru_resid_A on 48 runs: cut50: 0.0439 late 0.579 cut100: 0.0685 late 0.629 cut200: 0.2015 late 0.804 cut300: 0.5648 late 0.981
+modal2_A on 48 runs: cut50: 0.0062 late 0.144 cut100: 0.0207 late 0.196 cut200: 0.0992 late 0.429 cut300: 0.2480 late 0.617
+tcn_A on 48 runs: cut50: 0.8871 late 1.001 cut100: 0.8498 late 1.000 cut200: 0.8134 late 1.000 cut300: 0.7987 late 1.000
+tcn_resid_A on 48 runs: cut50: 0.0475 late 0.543 cut100: 0.0892 late 0.873 cut200: 0.1977 late 0.889 cut300: 0.5521 late 1.014
+tf_A on 48 runs: cut50: 1.0200 late 1.012 cut100: 1.0051 late 1.003 cut200: 1.0051 late 1.002 cut300: 1.0033 late 1.001
+tf_resid_A on 48 runs: cut50: 0.0409 late 0.490 cut100: 0.0496 late 0.546 cut200: 0.1872 late 0.684 cut300: 0.4515 late 1.025
+calibrated test subset: 48 runs on 24 geometries; TCMT needs 21 ps of static runs per geometry. Median NMSE / late NMSE / spectral error per cut; last column as in the full table
+
+| model | cut 0.5 ps | cut 1 ps | cut 2 ps | cut 3 ps | 1 ps, step after |
+|---|---|---|---|---|---|
+| tcmt_poles | 0.002 / 0.03 / 0.04 | 0.007 / 0.04 / 0.07 | 0.025 / 0.03 / 0.16 | 0.034 / 0.04 / 0.20 | 0.006 |
+| tcmt_ports | 0.000 / 0.00 / 0.01 | 0.001 / 0.00 / 0.02 | 0.004 / 0.00 / 0.03 | 0.004 / 0.00 / 0.02 | 0.001 |
+| mpm_pre | 0.048 / 0.77 / 0.23 | 0.146 / 1.12 / 0.42 | 0.472 / 1.62 / 0.64 | 1.123 / 1.96 / 0.92 | 0.068 |
+| gru_A | 0.812 / 1.00 / 0.88 | 0.590 / 1.00 / 0.79 | 0.709 / 1.00 / 0.82 | 0.642 / 1.00 / 0.78 | 0.614 |
+| gru_resid_A | 0.044 / 0.58 / 0.19 | 0.068 / 0.63 / 0.28 | 0.201 / 0.80 / 0.51 | 0.565 / 0.98 / 0.74 | 0.057 |
+| modal2_A | 0.006 / 0.14 / 0.07 | 0.021 / 0.20 / 0.12 | 0.099 / 0.43 / 0.30 | 0.248 / 0.62 / 0.42 | 0.013 |
+| tcn_A | 0.887 / 1.00 / 0.95 | 0.850 / 1.00 / 0.92 | 0.813 / 1.00 / 0.92 | 0.799 / 1.00 / 0.91 | 0.854 |
+| tcn_resid_A | 0.048 / 0.54 / 0.22 | 0.089 / 0.87 / 0.30 | 0.198 / 0.89 / 0.47 | 0.552 / 1.01 / 0.76 | 0.072 |
+| tf_A | 1.020 / 1.01 / 1.00 | 1.005 / 1.00 / 1.00 | 1.005 / 1.00 / 1.00 | 1.003 / 1.00 / 1.00 | 1.005 |
+| tf_resid_A | 0.041 / 0.49 / 0.19 | 0.050 / 0.55 / 0.22 | 0.187 / 0.68 / 0.41 | 0.451 / 1.03 / 0.62 | 0.042 |
+[2026-12-20 12:45:01] compare _B
+96 test runs on 24 calibrated geometries
+tcmt_poles cut50: 0.0050 late 0.044 spec 0.049 cut100: 0.0109 late 0.049 spec 0.083 cut200: 0.0279 late 0.047 spec 0.169 cut300: 0.0387 late 0.055 spec 0.198
+tcmt_ports cut50: 0.0007 late 0.008 spec 0.015 cut100: 0.0015 late 0.006 spec 0.027 cut200: 0.0052 late 0.005 spec 0.033 cut300: 0.0045 late 0.004 spec 0.032
+mpm_pre cut50: 0.0755 late 0.984 spec 0.272 cut100: 0.2168 late 1.533 spec 0.488 cut200: 0.6431 late 1.845 spec 0.773 cut300: 1.4817 late 2.037 spec 0.998
+gru_B on 96 runs: cut50: 0.6627 late 1.000 cut100: 0.6111 late 0.999 cut200: 0.5552 late 1.001 cut300: 0.5189 late 1.000
+gru_resid_B on 96 runs: cut50: 0.0425 late 0.671 cut100: 0.1102 late 0.850 cut200: 0.3312 late 0.899 cut300: 0.6654 late 0.982
+modal2_B on 96 runs: cut50: 0.0101 late 0.123 cut100: 0.0222 late 0.147 cut200: 0.0742 late 0.312 cut300: 0.1451 late 0.496
+modal2_no_geo_B on 96 runs: cut50: 0.0066 late 0.121 cut100: 0.0185 late 0.174 cut200: 0.0587 late 0.341 cut300: 0.1448 late 0.456
+tcn_B on 96 runs: cut50: 0.8869 late 1.000 cut100: 0.7944 late 1.000 cut200: 0.7891 late 1.000 cut300: 0.7762 late 1.000
+tcn_resid_B on 96 runs: cut50: 0.0504 late 0.627 cut100: 0.1088 late 0.800 cut200: 0.3046 late 0.914 cut300: 0.6002 late 0.944
+tcn_resid_no_geo_B on 96 runs: cut50: 0.0488 late 0.699 cut100: 0.1227 late 0.839 cut200: 0.3889 late 0.928 cut300: 0.7557 late 0.982
+tf_B on 96 runs: cut50: 1.0119 late 1.002 cut100: 1.0035 late 1.002 cut200: 1.0047 late 1.000 cut300: 1.0022 late 1.000
+tf_resid_B on 96 runs: cut50: 0.0538 late 0.656 cut100: 0.1155 late 0.835 cut200: 0.3194 late 0.973 cut300: 0.6358 late 1.024
+calibrated test subset: 96 runs on 24 geometries; TCMT needs 21 ps of static runs per geometry. Median NMSE / late NMSE / spectral error per cut; last column as in the full table
+
+| model | cut 0.5 ps | cut 1 ps | cut 2 ps | cut 3 ps | 1 ps, step after |
+|---|---|---|---|---|---|
+| tcmt_poles | 0.005 / 0.04 / 0.05 | 0.011 / 0.05 / 0.08 | 0.028 / 0.05 / 0.17 | 0.039 / 0.05 / 0.20 | 0.008 |
+| tcmt_ports | 0.001 / 0.01 / 0.02 | 0.002 / 0.01 / 0.03 | 0.005 / 0.01 / 0.03 | 0.005 / 0.00 / 0.03 | 0.001 |
+| mpm_pre | 0.076 / 0.98 / 0.27 | 0.217 / 1.53 / 0.49 | 0.643 / 1.84 / 0.77 | 1.482 / 2.04 / 1.00 | 0.145 |
+| gru_B | 0.663 / 1.00 / 0.74 | 0.611 / 1.00 / 0.79 | 0.555 / 1.00 / 0.79 | 0.519 / 1.00 / 0.74 | 0.597 |
+| gru_resid_B | 0.043 / 0.67 / 0.20 | 0.110 / 0.85 / 0.30 | 0.331 / 0.90 / 0.57 | 0.665 / 0.98 / 0.74 | 0.059 |
+| modal2_B | 0.010 / 0.12 / 0.07 | 0.022 / 0.15 / 0.11 | 0.074 / 0.31 / 0.24 | 0.145 / 0.50 / 0.33 | 0.012 |
+| modal2_no_geo_B | 0.007 / 0.12 / 0.06 | 0.018 / 0.17 / 0.10 | 0.059 / 0.34 / 0.21 | 0.145 / 0.46 / 0.35 | 0.011 |
+| tcn_B | 0.887 / 1.00 / 0.89 | 0.794 / 1.00 / 0.89 | 0.789 / 1.00 / 0.91 | 0.776 / 1.00 / 0.91 | 0.769 |
+| tcn_resid_B | 0.050 / 0.63 / 0.22 | 0.109 / 0.80 / 0.31 | 0.305 / 0.91 / 0.47 | 0.600 / 0.94 / 0.77 | 0.074 |
+| tcn_resid_no_geo_B | 0.049 / 0.70 / 0.22 | 0.123 / 0.84 / 0.33 | 0.389 / 0.93 / 0.66 | 0.756 / 0.98 / 0.88 | 0.089 |
+| tf_B | 1.012 / 1.00 / 1.00 | 1.003 / 1.00 / 1.00 | 1.005 / 1.00 / 1.00 | 1.002 / 1.00 / 1.00 | 1.003 |
+| tf_resid_B | 0.054 / 0.66 / 0.20 | 0.116 / 0.83 / 0.30 | 0.319 / 0.97 / 0.48 | 0.636 / 1.02 / 0.74 | 0.067 |

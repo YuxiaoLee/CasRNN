@@ -1,0 +1,18 @@
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/array_model.py:155: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.tf = nn.TransformerEncoder(layer, layers)
+step   1000 loss 0.0210  val |dX| post 0.0218 (mid 0.0393, <=0.1 0.967)  z=0 0.0237 (mid 0.0440)  0.2 min
+step   2000 loss 0.0176  val |dX| post 0.0178 (mid 0.0350, <=0.1 0.970)  z=0 0.0188 (mid 0.0372)  0.4 min
+step   3000 loss 0.0161  val |dX| post 0.0170 (mid 0.0368, <=0.1 0.973)  z=0 0.0170 (mid 0.0369)  0.7 min
+step   4000 loss 0.0050  val |dX| post 0.0177 (mid 0.0367, <=0.1 0.969)  z=0 0.0177 (mid 0.0367)  0.9 min
+step   5000 loss 0.0046  val |dX| post 0.0174 (mid 0.0355, <=0.1 0.969)  z=0 0.0174 (mid 0.0355)  1.1 min
+step   6000 loss 0.0025  val |dX| post 0.0173 (mid 0.0371, <=0.1 0.966)  z=0 0.0173 (mid 0.0371)  1.4 min
+step   7000 loss 0.0022  val |dX| post 0.0167 (mid 0.0358, <=0.1 0.968)  z=0 0.0167 (mid 0.0358)  1.6 min
+step   8000 loss 0.0018  val |dX| post 0.0171 (mid 0.0369, <=0.1 0.966)  z=0 0.0171 (mid 0.0369)  1.9 min
+step   9000 loss 0.0014  val |dX| post 0.0163 (mid 0.0357, <=0.1 0.969)  z=0 0.0163 (mid 0.0357)  2.2 min
+step  10000 loss 0.0010  val |dX| post 0.0162 (mid 0.0358, <=0.1 0.970)  z=0 0.0162 (mid 0.0358)  2.5 min
+step  11000 loss 0.0009  val |dX| post 0.0162 (mid 0.0357, <=0.1 0.969)  z=0 0.0162 (mid 0.0357)  2.8 min
+step  12000 loss 0.0007  val |dX| post 0.0161 (mid 0.0355, <=0.1 0.969)  z=0 0.0161 (mid 0.0355)  3.0 min
+step  13000 loss 0.0008  val |dX| post 0.0161 (mid 0.0357, <=0.1 0.970)  z=0 0.0161 (mid 0.0357)  3.3 min
+step  14000 loss 0.0007  val |dX| post 0.0162 (mid 0.0356, <=0.1 0.969)  z=0 0.0162 (mid 0.0356)  3.6 min
+step  15000 loss 0.0008  val |dX| post 0.0162 (mid 0.0356, <=0.1 0.969)  z=0 0.0162 (mid 0.0356)  3.9 min
+{"name": "array_dz4_b0.001_s0_phys", "args": {"cmd": "train", "split": "val", "workers": 24, "dz": 4, "beta": 0.001, "steps": 15000, "bs": 256, "lr": 0.001, "eval_every": 1000, "seed": 0, "no_u": false, "phys": true, "smoke": false, "tag": ""}, "post": {"mae": 0.0161081925034523, "within_0p1": 0.9693400635632828, "mae_mid": 0.03548523783683777, "n": 5349, "n_mid": 2089}, "zero": {"mae": 0.01610814593732357, "within_0p1": 0.9693400635632828, "mae_mid": 0.035485122352838516, "n": 5349, "n_mid": 2089}}

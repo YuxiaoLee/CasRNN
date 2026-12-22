@@ -27,18 +27,19 @@ Strategies:
             u = A_iso x S_iso / S_ii (idle neighbours' heaters sink heat)
   linear_known  as linear, starting from the pixel's true isolated threshold for its level (what material
             knowledge adds to linear compensation)
-  model     (the model command) every pixel left in one event; amplitudes from a learned row model
-            (array_model.py) by coordinate ascent on the expected number of pixels within tolerance, over a
-            posterior on material codes: the encoder means of N_CAND training devices, reweighted after
-            every round by the readings of all fired pixels (one material per row). sigma_m smooths the
-            tolerance edges, sigma_lik is the reading likelihood width (model error + read noise)
+  linear_pool   as linear, plus material inference pooled over the row (all pixels share one material): a
+            posterior over the isolated switching curves of the CAND_SPLIT devices (X vs isolated drive,
+            piecewise linear through the X = 0.95 / 0.5 / 0.05 thresholds), reweighted after every round by
+            the readings of all fired pixels at their effective drive (likelihood width POOL_SIG_LIK); each
+            pixel's next drive maximizes its expected chance of landing within tolerance (smoothed by
+            POOL_SIG), inside its own bisection bracket
+  The model-based planner (a learned row model in place of linear_pool's predictor) is array_plan.py.
 Model-free bisection starts at the population median of the isolated threshold for the level (from the
 array data of PRIOR_SPLIT: r_iso x onset_true / onset_nom, interpolated in X between 0.95, 0.5 and 0.05),
 inside its 2-98 % range widened by 0.03.
 
 Usage:
   taskset -c 0-7,12-31 python -u array_program.py run --devices 100 --strategies seq,group3,all,linear [--workers 24]
-  taskset -c 0-7,12-31 python -u array_program.py model --devices 100 --ckpt checkpoints/array_dz4_b0.001_s0.pt
 Writes results/array_program_<split>_<n>.json and .log (strategies are merged into the json).
 """
 from __future__ import annotations
@@ -64,6 +65,8 @@ A_STEP = 0.0025
 PRIOR_SPLIT = "val"
 SEQ_WIN = 2
 SEED = 20261217
+CAND_SPLIT, POOL_SIG, POOL_SIG_LIK = "train", 0.02, 0.05
+_CAND = None
 
 
 def array_geometry(chain, dd):
@@ -97,6 +100,30 @@ def population_prior(split=PRIOR_SPLIT):
     med = np.median(th, 0)
     lo, hi = np.percentile(th, 2, 0) - 0.03, np.percentile(th, 98, 0) + 0.03
     return dict(median=med.tolist(), lo=lo.tolist(), hi=hi.tolist(), n=len(th))
+
+
+def cand_curves():
+    """(C, 3) isolated thresholds at X = 0.95 / 0.5 / 0.05 (nominal-onset units) of the CAND_SPLIT devices."""
+    global _CAND
+    if _CAND is None:
+        z = np.load(os.path.join(GA.OUT, f"array_{CAND_SPLIT}.npz"))
+        _CAND = z["r_iso"] * (z["onset_true"] / z["onset_nom"])[:, None]
+    return _CAND
+
+
+def curve_x(th, a):
+    """Mean X of an isolated pixel at drives a (G,) for curves th (C, 3) -> (C, G): piecewise linear through the
+    three thresholds, continued with the end slopes to X = 1 and 0."""
+    r95, r50, r05 = th[:, :1], th[:, 1:2], th[:, 2:3]
+    a = np.asarray(a, dtype=float)[None, :]
+    lo_seg = 0.95 - 0.45 * (a - r95) / np.maximum(r50 - r95, 1e-3)
+    hi_seg = 0.5 - 0.45 * (a - r50) / np.maximum(r05 - r50, 1e-3)
+    return np.clip(np.where(a <= r50, lo_seg, hi_seg), 0.0, 1.0)
+
+
+def p_within(X, target, sig):
+    from scipy.stats import norm
+    return norm.cdf((target + TOL - X) / sig) - norm.cdf((target - TOL - X) / sig)
 
 
 def snap(a):
@@ -150,6 +177,10 @@ def run_row(args):
         bis = [Bisect(pr_med[l] * sink[i], pr_lo[l] * sink[i], pr_hi[l] * sink[i]) for i, l in enumerate(lev)]
     else:
         bis = [Bisect(pr_med[l], pr_lo[l], pr_hi[l]) for l in lev]
+    if strategy == "linear_pool":
+        cand = cand_curves()
+        wc = np.ones(len(cand)) / len(cand)
+        ess = []
     X = [np.ones((dev.nxp, dev.nzp)) for _ in range(N_PIX)]
     w = dev.dx_p[:, None] * dev.dz_p[None, :]
     w = w / w.sum()
@@ -158,6 +189,14 @@ def run_row(args):
     x_true = np.ones(N_PIX)
     for rnd in range(1, ROUNDS + 1):
         left = np.where(~done)[0]
+        if strategy == "linear_pool":         # best isolated drive under the row posterior, inside the bracket
+            for i in left:
+                grid = np.arange(np.ceil(bis[i].lo / sink[i] / A_STEP), np.floor(bis[i].hi / sink[i] / A_STEP) + 1)
+                grid = grid * A_STEP if len(grid) else np.array([bis[i].d / sink[i]])
+                obj = wc @ p_within(curve_x(cand, grid), targets[i], POOL_SIG)
+                if obj.max() > 1e-6:
+                    best = np.where(obj >= obj.max() - 1e-9)[0]
+                    bis[i].d = grid[best[len(best) // 2]] * sink[i]
         d = np.array([bis[i].d for i in range(N_PIX)])
         A = np.zeros(N_PIX)
         if strategy.startswith("linear"):
@@ -202,6 +241,12 @@ def run_row(args):
             d_applied[left] = KF @ A[left]
         else:
             d_applied = A
+        if strategy == "linear_pool":         # one material per row: every fired pixel's reading counts
+            Xp = curve_x(cand, d_applied[left] / sink[left])
+            ll = -0.5 * (((x_read[left][None, :] - Xp) / POOL_SIG_LIK) ** 2).sum(1)
+            wc = wc * np.exp(ll - ll.max())
+            wc = wc / wc.sum()
+            ess.append(float(1 / (wc ** 2).sum()))
         for i in left:
             if abs(x_read[i] - targets[i]) <= TOL:
                 done[i] = True
@@ -213,7 +258,7 @@ def run_row(args):
             break
     return dict(chain=chain, strategy=strategy, W=dd["W"], gap=gap, targets=targets.tolist(), rounds=rounds_needed,
                 done=float(done.mean()), done_true=float((np.abs(x_true - targets) <= TOL).mean()), slots=slots,
-                hist=hist)
+                hist=hist, ess=ess if strategy == "linear_pool" else None)
 
 
 def run(split, n, strategies, workers):
@@ -248,10 +293,7 @@ def run(split, n, strategies, workers):
         f.write("\n".join(lines) + "\n\n")
 
 
-# ----------------------------------------------------------------------------- model-based
-N_CAND = 96
-
-
+# ----------------------------------------------------------------------------- shared with array_plan.py
 def _truth_event(args):
     """One event of a full row on the true device: returns the final maps and mean X of every pixel."""
     dd, gap, X, fired, A, P1, seed = args
@@ -280,155 +322,12 @@ def _setup_row(args):
                 sink=S_iso / np.diag(S), X=X, rng=rng)
 
 
-class Planner:
-    def __init__(self, ckpt, cand_split, n_cand, sig_m, sig_lik, use_z=True):
-        import torch
-        import array_model as AM
-        self.torch, self.AM = torch, AM
-        self.model, self.stats, self.no_u = AM.load(ckpt)
-        z = np.load(os.path.join(GA.OUT, f"array_{cand_split}.npz"))
-        names = [str(s) for s in z["dev_names"]]
-        tp = lambda n, p: np.log(p[:, names.index(n)]) if n in AM.V.LOG_PARAMS else p[:, names.index(n)]
-        hid = np.stack([tp(n, z["dev"]) for n in names if n not in AM.KNOWN], -1)
-        mu, sd = self.stats["hid"]
-        idx = np.random.default_rng(0).permutation(len(hid))[:n_cand]
-        with torch.no_grad():
-            h = torch.tensor(((hid[idx] - mu) / sd).astype(np.float32), device="cuda")
-            zc = self.model.encode(h)[0]
-        self.zc = zc if use_z else torch.zeros_like(zc[:1])
-        self.sig_m, self.sig_lik = sig_m, sig_lik
-
-    def _pix(self, A, fired, x0, K):
-        """(B, N) amplitudes -> (B, N, 4) pixel inputs."""
-        f = fired.astype(np.float32)[None, :].repeat(len(A), 0)
-        Af = A * f
-        u = Af @ K.T if not self.no_u else np.zeros_like(Af)
-        x0b = np.where(f > 0, 1.0, x0[None, :])
-        return np.stack([f, A, u, x0b], -1).astype(np.float32)
-
-    def predict(self, row, A, fired, x0, K):
-        """Mean final X of every pixel for B amplitude vectors under every candidate: (B, C, N)."""
-        torch = self.torch
-        mu, sd = self.stats["row"]
-        r = torch.tensor(((row - mu) / sd).astype(np.float32), device="cuda")
-        pix = torch.tensor(self._pix(A, fired, x0, K), device="cuda")
-        B, C = pix.shape[0], self.zc.shape[0]
-        out = []
-        with torch.no_grad():
-            for i in range(0, B, max(1, 16384 // C)):
-                pb = pix[i:i + max(1, 16384 // C)]
-                b = pb.shape[0]
-                o = self.model(pb.repeat_interleave(C, 0), r.expand(b * C, -1), self.zc.repeat(b, 1))
-                out.append(o.mean(-1).view(b, C, N_PIX).cpu().numpy())
-        return np.concatenate(out)
-
-    def p_in(self, X, targets):
-        from scipy.stats import norm
-        return norm.cdf((targets + TOL - X) / self.sig_m) - norm.cdf((targets - TOL - X) / self.sig_m)
-
-    def plan(self, st, w, sweeps=2):
-        """Coordinate ascent over the amplitudes of the pixels left (others idle)."""
-        left = np.where(~st["done"])[0]
-        fired = ~st["done"]
-        row, K, x0, tg = st["row"], st["K"], st["x_read"], st["targets"]
-        # start: linear compensation from the population median
-        u0 = np.array([st["prior"][LEVELS.index(q)] for q in tg]) * st["sink"]
-        A = np.zeros(N_PIX)
-        A[left] = np.linalg.solve(K[np.ix_(left, left)], u0[left])
-        A = np.array([snap(a) if f else 0.0 for a, f in zip(A, fired)])
-        coarse = A_GRID_ARR[::4]
-        for _ in range(sweeps):
-            for i in left:
-                for grid in (coarse, None):
-                    if grid is None:
-                        grid = A_GRID_ARR[np.abs(A_GRID_ARR - A[i]) <= 0.01 + 1e-9]
-                    cand = np.repeat(A[None, :], len(grid), 0)
-                    cand[:, i] = grid
-                    Xp = self.predict(row, cand, fired, x0, K)                   # (G, C, N)
-                    obj = (self.p_in(Xp[:, :, left], tg[left]) * w[None, :, None]).sum((1, 2))
-                    A[i] = grid[int(np.argmax(obj))]
-        return A
-
-    def update(self, st, w, A, x_read):
-        fired = ~st["done"]
-        Xp = self.predict(st["row"], A[None, :], fired, st["x_read"], st["K"])[0]   # (C, N)
-        ll = -0.5 * (((x_read[None, :] - Xp) / self.sig_lik) ** 2)[:, fired].sum(1)
-        w = w * np.exp(ll - ll.max())
-        return w / w.sum()
-
-
-def run_model(split, n, ckpt, workers, cand_split, n_cand, sig_m, sig_lik, use_z, label):
-    os.environ.setdefault("OMP_NUM_THREADS", "1")
-    import array_model as AM
-    names, devs = GA.split_devices(split, n)
-    prior = population_prior()
-    planner = Planner(ckpt, cand_split, n_cand, sig_m, sig_lik, use_z)
-    t0 = time.time()
-    with ProcessPoolExecutor(workers) as ex:
-        rows = list(ex.map(_setup_row, devs))
-        for st in rows:
-            st["row"] = AM.row_features(st["dd"], st["gap"])
-            st["prior"] = prior["median"]
-            st["done"] = np.zeros(N_PIX, dtype=bool)
-            st["x_read"] = np.ones(N_PIX)
-            st["w"] = np.ones(len(planner.zc)) / len(planner.zc)
-            st["hist"], st["rounds"] = [], ROUNDS + 1
-            st["x_true"] = np.ones(N_PIX)
-        print(f"setup {len(rows)} rows: {(time.time()-t0)/60:.1f} min", flush=True)
-        for rnd in range(1, ROUNDS + 1):
-            active = [st for st in rows if not st["done"].all()]
-            if not active:
-                break
-            plans = [planner.plan(st, st["w"]) for st in active]
-            jobs = [(st["dd"], st["gap"], st["X"], set(np.where(~st["done"])[0].tolist()), A, st["P1"],
-                     int(SEED + 1000 * st["chain"] + 10 * rnd)) for st, A in zip(active, plans)]
-            for st, A, (X, xt) in zip(active, plans, ex.map(_truth_event, jobs)):
-                st["X"], st["x_true"] = X, xt
-                x_read = xt + st["rng"].normal(0, READ_NOISE, N_PIX)
-                fired = ~st["done"]
-                st["w"] = planner.update(st, st["w"], A, x_read)
-                st["x_read"] = np.where(fired, x_read, st["x_read"])
-                st["done"] |= fired & (np.abs(x_read - st["targets"]) <= TOL)
-                st["hist"].append(dict(A=A.tolist(), fired=np.where(fired)[0].tolist(), x_read=x_read.tolist(),
-                                       w_ess=float(1 / (st["w"] ** 2).sum())))
-                if st["done"].all():
-                    st["rounds"] = rnd
-            print(f"round {rnd}: {sum(st['done'].all() for st in rows)}/{len(rows)} rows done, "
-                  f"{np.mean([st['done'].mean() for st in rows]):.3f} pixels  {(time.time()-t0)/60:.1f} min", flush=True)
-    out = [dict(chain=st["chain"], strategy=label, W=st["dd"]["W"], gap=st["gap"], targets=st["targets"].tolist(),
-                rounds=st["rounds"], done=float(st["done"].mean()),
-                done_true=float((np.abs(st["x_true"] - st["targets"]) <= TOL).mean()),
-                slots=len(st["hist"]), hist=st["hist"]) for st in rows]
-    path = os.path.join(HERE, "results", f"array_program_{split}_{n}.json")
-    res = json.load(open(path)) if os.path.exists(path) else dict(prior=prior, rows={})
-    res["rows"][label] = out
-    rd = np.array([r["rounds"] for r in out])
-    line = (f"{label:14s} {rd.mean():7.2f} {np.mean(rd <= ROUNDS):6.2f} {np.mean([r['done'] for r in out]):6.3f}"
-            f" {np.mean([r['done_true'] for r in out]):9.3f} {np.mean([r['slots'] for r in out]):7.1f}"
-            f"   ({os.path.basename(ckpt)}, {len(planner.zc)} codes, sig_m {sig_m}, sig_lik {sig_lik})")
-    print(line)
-    json.dump(res, open(path, "w"))
-    with open(path.replace(".json", ".log"), "a") as f:
-        f.write(line + "\n")
-
-
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["run", "model"])
-    ap.add_argument("--ckpt", default="")
-    ap.add_argument("--cand_split", default="train")
-    ap.add_argument("--n_cand", type=int, default=N_CAND)
-    ap.add_argument("--sig_m", type=float, default=0.005)
-    ap.add_argument("--sig_lik", type=float, default=0.02)
-    ap.add_argument("--no_z", action="store_true")
-    ap.add_argument("--label", default="model")
+    ap.add_argument("cmd", choices=["run"])
     ap.add_argument("--split", default="test", choices=list(GA.SPLIT_RES))
     ap.add_argument("--devices", type=int, default=100)
-    ap.add_argument("--strategies", default="seq,group3,all,linear,linear_known")
+    ap.add_argument("--strategies", default="seq,group3,all,linear,linear_known,linear_pool")
     ap.add_argument("--workers", type=int, default=24)
     a = ap.parse_args()
-    if a.cmd == "run":
-        run(a.split, a.devices, a.strategies.split(","), a.workers)
-    else:
-        run_model(a.split, a.devices, a.ckpt, a.workers, a.cand_split, a.n_cand, a.sig_m, a.sig_lik, not a.no_z,
-                  a.label)
+    run(a.split, a.devices, a.strategies.split(","), a.workers)

@@ -1,6 +1,6 @@
 # PCM switching: dataset v2 and three tasks
 
-Results as of 2026-12-10; Sections 14–17 were added on 2026-12-15 and Sections 18–19 on 2026-12-16. Runs are in `results/runs_v2.jsonl` (tag `v2a`) and `results/runs_chain.jsonl` (tag `c1`), one log per run in `results/logs_v2/` and `results/logs_chain/`; `python v2_table.py` prints the tables of Sections 3–7. The closed-loop study is in `results/closed_loop.json` and `results/closed_loop.log`. Sections 14–19 write `results/readout_*.json`, `results/optical_program_*.json` (files ending in `_val` are on validation devices), `results/partial_shape_*.json`, `results/knob_tolerance.json` and `results/trace_program.json`. Calibration of the simulator inputs is in `CALIBRATION.md`; the v1 study is in `RESULTS.md`. A literature check of Sections 14–17 is in `research_notes/novelty_partial_state_shape.md`.
+Results as of 2026-12-10; Sections 14–17 were added on 2026-12-15, Sections 18–19 on 2026-12-16 and Section 20 on 2026-12-17. Runs are in `results/runs_v2.jsonl` (tag `v2a`) and `results/runs_chain.jsonl` (tag `c1`), one log per run in `results/logs_v2/` and `results/logs_chain/`; `python v2_table.py` prints the tables of Sections 3–7. The closed-loop study is in `results/closed_loop.json` and `results/closed_loop.log`. Sections 14–19 write `results/readout_*.json`, `results/optical_program_*.json` (files ending in `_val` are on validation devices), `results/partial_shape_*.json`, `results/knob_tolerance.json` and `results/trace_program.json`. Section 20 (arrays) writes `results/pcm_array_*.json`, `results/runs_array.jsonl` and `results/array_program_test_100*.json` / `.log`. Calibration of the simulator inputs is in `CALIBRATION.md`; the v1 study is in `RESULTS.md`. A literature check of Sections 14–17 is in `research_notes/novelty_partial_state_shape.md`.
 
 The survey in `reports/` found that predicting v1's fixed-device traces was not what experiments need. Hu's group and others measure one event at a time, know the device geometry but not its exact material state, and read the device out electrically and with a camera. v2 is built around three questions that follow from that:
 
@@ -774,7 +774,7 @@ Section 17 ended with the model's reflectance error (0.02 on the amplitude grid)
 - Each chain gets 8 single pulses, each from the crystalline film:
   - width 10–34 µs, in 0.1 µs steps;
   - amplitude 1.00–1.35 × the onset of the *nominal* material at that width.
-- Because the amplitude is set from the nominal onset, the drive carries no information about the device's hidden parameters. Sampling near each device's own transition would have been more efficient, but it would leak the material through the drive (Section 21).
+- Because the amplitude is set from the nominal onset, the drive carries no information about the device's hidden parameters. Sampling near each device's own transition would have been more efficient, but it would leak the material through the drive (Section 22).
 - 25,200 events on 3,150 chains, 66 min at 24 workers:
   - 30 % leave the film unchanged;
   - 18 % end partial (0.1 < X_f < 0.9);
@@ -1030,15 +1030,73 @@ Section 18 left one open problem: on a fresh device, the model knows the shape o
 **What this says.**
 - In this simulator, on this knob, **the in-trial traces do not shorten programming.** What matters is where a device's transition sits, mostly set by its melting point. A first trial's final reading reveals that about as well as its melt time, and nothing measured before a trial reveals it.
 - So a fresh device needs one informative trial, and the protocol should make it count: aim the first trial at the middle level and plan from the device's own predicted curve.
-- The time-domain model earns its place by accuracy (Section 18), not by reading traces. That conclusion assumes the simulator's in-pulse signals. GSST dn/dT is not modelled; it would put the film temperature into the in-pulse reflectance and could show the melt more directly (Section 21).
+- The time-domain model earns its place by accuracy (Section 18), not by reading traces. That conclusion assumes the simulator's in-pulse signals. GSST dn/dT is not modelled; it would put the film temperature into the in-pulse reflectance and could show the melt more directly (Section 22).
 
-## 20. Problems found while running, and their fixes
+## 20. Arrays: thermal crosstalk and programming a row (`pcm_array.py`, `gen_array.py`, `array_model.py`, `array_program.py`, `array_plan.py`)
+
+A display or SLM writes many pixels; Hu's group and others write them one at a time. This section asks what writing several at once costs and whether a model can get it back.
+
+**Simulator.** `pcm_array.py` extends the 2D model to a row of N strip pixels on one substrate. Each pixel has its own doped-Si heater, GSST film and cap; BOX and Si are shared; pitch is W + gap, with far field on each side. One pixel in the array code reproduces `pcm_sim.Device` to 1e-9 K and 1e-14 in reflectance (`results/pcm_array_check.json`). It is still a cross-section: the strips are infinitely long.
+
+**Physics** (`results/pcm_array_check.json`, `pcm_array_reach.json`, `pcm_array_kappa.json`).
+- **Stored states are not disturbed.** At a 0.5 µm gap, a neighbour's RESET heats an idle pixel to at most ~580 K for a few µs, and a ms SET keeps it below 500 K. At 500 K for 10 ms, the worst of 120 test devices nucleates 1.5 × 10⁻³ of its film. Only SET pulses near 1 s would matter. In GSST, crosstalk is about writing pixels at the same time.
+- **Concurrent writes move the threshold.** With both neighbours firing, the 50 % amplitude A*(0.5) falls by 17–27 % at a 1 µm gap, 11–18 % at 2 µm, 8–11 % at 3 µm, 4–6 % at 5 µm and 1–3 % at 10 µm. The ±0.1 window in X is 0.5–1 % of the amplitude. An idle neighbour's heater sinks heat and raises the threshold by 4–8 % at 1 µm and 1–2 % at 2 µm.
+- **Residual heat lasts ~200 µs and reaches 30–40 µm.** A neighbour fired 0–20 µs before the target leaves it fully amorphous (X = 0 instead of 0.48); 100 µs before, X is 0.44–0.46; after 200 µs there is no effect. In a 7-pixel row (6.8 µm pixels, 2 µm gaps), a pixel two positions away firing alone moves the target from 0.48 to 0.30.
+- **The coupling is close to linear.** A coupling matrix from superposed mean PCM temperatures predicts the measured threshold shift to within 0.006 (4 devices × 4 gaps); superposed peak temperatures overstate it by up to 2×. Computed with the nominal material, the normalized matrix K = S / diag(S) differs from the true one by at most 0.016 (mean off-diagonal 0.0006, training devices).
+
+**Dataset** (`gen_array.py`, `data/array_v1/`). Dataset v2 devices, with W 5–25 µm and gap 1.5–10 µm (both log), in rows of N = 8. Splits follow v2's chains: 1,200 training and 100 validation devices; the programming test uses the test chains. Each device runs 12 events from a random state.
+- 74 % of events are targeted: amplitudes solve the linear coupling for random per-pixel drives near the device's own isolated transition. The rest are independent draws.
+- 55 % of pixels fire per event, and 40 % of fired pixels end mid-transition (0.05 < X < 0.95).
+- The training split took 13.2 h on 24 workers.
+
+**Models** (`array_model.py`; validation devices, fired pixels; mean |ΔX| of the final mean X and the share within 0.1).
+
+| predictor | material input | \|ΔX\| | within 0.1 |
+|---|---|---|---|
+| linear coupling + isolated curve (no learning) | true isolated curve | 0.035 | 90.0 % |
+| network (token per pixel, transformer over the row) | true material code | 0.033 | 89.6 % |
+| network without the linear drive u | true material code | 0.035 | 89.2 % |
+| network | z = 0 (typical device) | 0.092 | 72.8 % |
+| hybrid: network + the physics prediction as input (2 seeds) | true isolated curve | **0.016** | **96.9 %** |
+
+- The physics predictor and the network fail in different places. Physics is best at wide gaps and few pixels firing (96 % within 0.1 at 6–10 µm, 98 % with 1–2 fired) and falls to 83 % at 1.5–2.5 µm. The network is flat at 88–93 % and wins at gaps below 4 µm. The hybrid takes the better of the two everywhere.
+- The linear drive u adds little to the plain network (0.033 against 0.035): it learns the coupling from the geometry.
+- The plain network overfits after ~8,000 steps; checkpoints are selected on validation devices.
+
+**Programming a row** (`array_program.py`, `array_plan.py`; 100 test rows × 8 pixels; targets 0.25, 0.5 or 0.75 at random; read noise 0.005; tolerance 0.1; budget 8 rounds). A round fires every pixel not yet within tolerance once; events are ≥ 0.5 ms apart, so each starts cold. A pixel within tolerance is never fired again.
+- `seq`: one pixel per event. `group3`: pixels i mod 3 together. `all`: every pixel left at once, coupling ignored.
+- `linear`: every pixel at once, bisection on the linear effective drive (nominal coupling). `linear_known`: the same, starting from the true isolated thresholds.
+- `linear_pool`: `linear` plus material inference pooled over the row: a posterior over the isolated curves of the 1,200 training devices, reweighted by the readings of all fired pixels, with each pixel kept inside its own bisection bracket.
+- `model_s0`, `model_phys`: the same posterior, planner and brackets, with the plain or the hybrid network as the predictor (coordinate ascent on the expected number of pixels within tolerance).
+- `linear_pool` and the model planners share the candidates, the likelihood width (0.05) and the tolerance smoothing (0.02), set before the test runs.
+
+| strategy | rounds | rows done in 8 | pixels done | events per row | rounds at gap 1.5–2.5 / 2.5–4 / 4–6 / 6–10 µm |
+|---|---|---|---|---|---|
+| seq | 4.19 | 99 % | 99.9 % | 24.9 | 4.04 / 4.40 / 4.06 / 4.21 |
+| group3 | 5.03 | 86 % | 97.2 % | 12.5 | 5.12 / 5.64 / 4.47 / 4.79 |
+| all | 8.16 | 24 % | 63.8 % | 7.4 | 9.00 / 8.80 / 8.12 / 7.06 |
+| linear | 5.19 | 85 % | 97.5 % | 5.0 | 5.76 / 5.60 / 4.71 / 4.70 |
+| linear_known | 4.79 | 76 % | 95.6 % | 4.6 | 7.16 / 5.40 / 3.53 / 3.18 |
+| linear_pool | 3.83 | 92 % | 98.5 % | 3.8 | 4.60 / 4.64 / 3.24 / 2.94 |
+| model_s0 | 3.83 | 90 % | 98.5 % | 3.7 | 4.12 / 3.76 / 3.71 / 3.73 |
+| **model_phys**, 2 seeds | **3.26** (3.11, 3.41) | **95 %** | **99.2 %** | **3.3** | 3.58 / 3.42 / 3.21 / 2.92 |
+
+Rows by gap: 25 / 25 / 17 / 33. A row not finished in 8 rounds counts 9. `model_phys` is the mean of two model seeds; every other model row is seed 0.
+
+- **Firing everything without compensation fails**: 64 % of pixels, 24 % of rows.
+- **One pixel at a time works but is slow in time**: 25 events per row, against 3–5 for the concurrent strategies.
+- **Material inference pooled over the row is worth 1.4 rounds** over linear compensation alone (`linear_pool` against `linear`). Every pixel's reading informs the one material the row shares.
+- **Knowing the material does not rescue linear compensation at tight gaps** (`linear_known`: 7.16 rounds and 52 % of rows at 1.5–2.5 µm). Once finished pixels go idle, the firing pattern changes; the linear prediction is off for the new pattern, and the bisection brackets get contradicting readings.
+- **The plain network ties `linear_pool`** (paired difference 0.00 ± 0.23 rounds): better below 4 µm, worse above, as its prediction errors suggest.
+- **The hybrid planner is the best strategy**: 3.26 rounds over two seeds, 0.57 ± 0.16 fewer than `linear_pool` (paired over rows; better on 48 rows, worse on 28) and 0.93 ± 0.15 fewer than `seq`, with an eighth of its events. The gain is at tight gaps (3.58 / 3.42 against 4.60 / 4.64 rounds below 4 µm); above 4 µm it ties `linear_pool`. The two seeds differ by 0.30 ± 0.19 rounds (3.11 and 3.41), although their validation errors agree (0.0161 and 0.0160).
+
+## 21. Problems found while running, and their fixes
 
 - **Drive amplitude missing in the design task.** The drive is normalized per event, and the first design runs did not get log V_max and log P_max. They predicted the pulse shape without its height and lost to the linear model (128 K peak-T error). The amplitude is now part of the static input for every task.
 - **Checkpoint selection on the NLL.** Validation NLL exploded as the network grew overconfident on unseen devices, so the selected checkpoint came from step ~4000. Selection now uses the MAE of the predicted mean.
 - **Early task without a dense loss and without X0.** The first early runs trained only the end-of-sequence heads. The gradient had to cross hundreds of zero-input steps, and the network ignored the observations: identical results at every f. These runs also hid the initial map, which for the 58 % unchanged events is the answer. The early task now gets the initial map and the full trace loss, and reports the forecast error after the observation point.
 
-## 21. Caveats and next steps
+## 22. Caveats and next steps
 
 - **One seed, and training not converged** (Sections 3–17). Validation loss still falls at 20,000 steps; differences below ~10 % between configurations are not resolved. Section 18's long-data models have 3 seeds; their seed-to-seed spread is 0.01–0.11 trials.
 - **Evaluation noise.** Within one noise seed, the strategies draw their readout noise from one shared stream, so a strategy's draws depend on how many trials the strategies before it used. Model-free results move by up to 0.1 trial between runs that differ only in another strategy's settings, so differences below about 0.1 trial are not resolved.
@@ -1061,3 +1119,9 @@ Section 18 left one open problem: on a fresh device, the model knows the shape o
   - The simulator has no composition, segregation or incongruent melting. It cannot tell whether real residual top crystals come from the isotherm geometry here or from Popescu's incongruent melting.
 - **Windows assume X falls monotonically with the knob** (true for all but 3–4 devices per amplitude knob) and are resolved only to the 0.1 µs or 0.25 % grid.
 - **Temperature intervals** need recalibration (66–69 % coverage at the 90 % level).
+- **Arrays** (Section 20):
+  - Strips in one row of 8, in cross-section: no coupling along the strip and no second array dimension.
+  - Two model seeds for the hybrid, one for the plain network. The hybrid seeds differ by 0.30 rounds in programming with the same validation error, so the planner is sensitive to details the validation error does not show.
+  - Training amplitudes are centred on each device's true isolated transition, so the amplitude carries some information about the material. That can flatter the z = 0 prediction numbers, not the programming test, where the planner chooses the amplitudes.
+  - What fails under a changing firing pattern is the bracket handling (reopen ±0.03 around the last drive). A better fallback could help every bracketed strategy.
+  - The planner settings (likelihood width, smoothing, brackets) were fixed before the test runs but not chosen on validation rows.

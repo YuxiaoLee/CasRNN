@@ -85,3 +85,98 @@ def gsst_lit(dispersion=True, **kw):
             base.update(nk_passive=passive)
     base.update(kw)
     return Params(**base)
+
+
+# Sb2Se3. Sources and status in MATERIALS.md (Section 2b) and SB2SE3.md. One density is used for both
+# phases; volumetric heat capacities are kept: crystal 5840 kg/m^3 x 263 J/kg/K (handbook values via
+# Aryana, OME 13, 3277 (2023)) = 1.54 MJ/m^3/K; amorphous at Dulong-Petit (0.260 J/g/K) and ~11 % lower
+# density (thickness change on crystallization, Fang 2022 SI) = 1.35 MJ/m^3/K.
+_RHO_SB2SE3 = 5500.0
+_M_ATOM_SB2SE3 = 0.48040 / 5            # kg per mol of atoms
+SB2SE3_LIT = dict(
+    Tm=883.0,                   # 606-610 C (Lee, arXiv:2510.14990, NanoDSC); ~610 C (Rios 2022 SI)
+    rho_pcm=_RHO_SB2SE3,
+    cp_low=1.35e6 / _RHO_SB2SE3,     # amorphous solid: 245 J/kg/K
+    cp_cr=1.54e6 / _RHO_SB2SE3,      # crystal: 280 J/kg/K
+    cp_high=1.4 * 1.35e6 / _RHO_SB2SE3,  # supercooled liquid: ASSUMED 1.4 x the glass (not measured)
+    T_F=460.0,                  # no Tg detected (Cernoskova 2014): cp step put just below Tx (ASSUMED)
+    k_am=0.22, k_cr=0.72, k_cr_hot=0.36,  # TDTR (Aryana OME 2023): c 0.72 at RT, 0.36 hot (220-320 C)
+    T_kcr=(297.15, 573.15),     # crystalline k falls linearly between RT and 300 C, then stays
+    k_liq=0.5,                  # not measured (ASSUMED; sampled 0.2-2)
+    dHf=110e3,                  # NOT MEASURED here: entropy of fusion 1.2-1.8 R per atom as Sb2S3 -> 90-140 kJ/kg
+    dHc=45e3,                   # glass -> crystal, typical 31-65 kJ/kg for PCMs (ASSUMED)
+    dH_atom=110e3 * _M_ATOM_SB2SE3 / 96485.0,   # 0.110 eV/atom, growth driving-force scale
+    G_tbc_pcm=30e6,             # no measured Sb2Se3 TBC (ASSUMED; sampled 10-100 MW/m^2/K)
+    # growth (rim regrowth): E from the NanoDSC Kissinger energy of a growth-dominated film (1.2 eV,
+    # Lee 2025). u_max from u(433 K) >= 3e-8 m/s (Wu, arXiv:2312.03629: 10-20 um from the boundary in
+    # 5 min at 160 C) and Lawson 2024 (sub-um marks regrow in 10 us); see SB2SE3.md.
+    E_growth=1.2,
+    u_max=0.3,
+    # bulk crystallization of melt-quenched amorphous far from any crystal (the "nucleation" term): TTT
+    # nose at 750 K with 3 us, and tau(453 K) fitted so a 1.2e5 K/s scan peaks at 624 K (Lee 2025 NanoDSC,
+    # cycled film). Rios 2022 (validate_rios_sb2se3.py) needs a nose of ~1-3 us for the quench residue that
+    # grows with RESET width; Lee's Kissinger 1.2 eV favours ~10 us. See SB2SE3.md and sb2se3_tau_low.
+    kin_nose=(750.0, 3e-6),
+    T_nuc_low=453.0,
+    tau_nuc_low=66.5,
+    n_pcm_am=3.42 + 0j,
+    n_pcm_cr=4.14 + 0.135j,
+)
+
+
+def sb2se3_tau_low(Tm, T_nose, tau_nose, T_peak=624.0, beta=1.2e5, T_low=453.0):
+    """tau(T_low) of the pcm_sim kin_nose curve that puts the constant-rate peak of dX/dt = k(T)(1 - X)
+    at T_peak for heating rate beta (NanoDSC: 624 K at 1.2e5 K/s, Lee 2025). None if no value does.
+    Same k(T) = A exp(-E/kT) exp(-C/(T (Tm - T)^2)) as pcm_sim.Device._calibrate_kinetics."""
+    kb = 8.617333262e-5
+    T = np.linspace(350.0, Tm - 1.0, 40000)
+    a = lambda x: 1 / (kb * x)
+    b = lambda x: 1 / (x * (Tm - x) ** 2)
+    gamma = 1 / (kb * T_nose ** 2 * b(T_nose) * (2 / (Tm - T_nose) - 1 / T_nose))
+    yn = -np.log(tau_nose)
+
+    def peak(lt):
+        E = (-lt - yn) / ((a(T_nose) - a(T_low)) + gamma * (b(T_nose) - b(T_low)))
+        if E <= 0:
+            return None
+        lnk = yn + E * (a(T_nose) - a(T)) + gamma * E * (b(T_nose) - b(T))
+        k = np.exp(lnk)
+        integ = np.concatenate([[0.0], np.cumsum(0.5 * (k[1:] + k[:-1]) * np.diff(T))]) / beta
+        return T[np.argmax(k * np.exp(-integ))]
+    lo, hi = np.log(1e-3), np.log(1e9)
+    plo, phi = peak(lo), peak(hi)
+    if plo is None or phi is None or not (plo < T_peak < phi):
+        return None
+    for _ in range(40):
+        m = 0.5 * (lo + hi)
+        pm = peak(m)
+        if pm is None:
+            return None
+        lo, hi = (m, hi) if pm < T_peak else (lo, m)
+    return float(np.exp(0.5 * (lo + hi)))
+
+
+def sb2se3_nk(k_scale=1.0, n_am_shift=0.0, n_cr_shift=0.0):
+    """Tabulated Sb2Se3 indices (Aryana OME 2023, digitized) with batch variation: the crystalline loss
+    scaled by k_scale (0: the near-lossless crystal of Delaney 2020/2021), and n shifts (Delaney gives
+    3.285 / 4.050 at 1550 nm against 3.42 / 4.14 here)."""
+    wa, na, ka = load_nk("sb2se3_amorphous")
+    wc, nc, kc = load_nk("sb2se3_crystalline")
+    return (wa, na + n_am_shift, ka), (wc, nc + n_cr_shift, kc * k_scale)
+
+
+def sb2se3_lit(dispersion=True, **kw):
+    """Sb2Se3 with the values above; tabulated dispersion if optics/sb2se3_*.csv exist."""
+    base = dict(SB2SE3_LIT)
+    ks, sa, sc = kw.pop("k_scale", 1.0), kw.pop("n_am_shift", 0.0), kw.pop("n_cr_shift", 0.0)
+    if dispersion and have_nk("sb2se3_amorphous", "sb2se3_crystalline"):
+        am, cr = sb2se3_nk(ks, sa, sc)
+        base.update(nk_pcm_am=am, nk_pcm_cr=cr)
+        passive = tuple((key, load_nk(f)) for key, f in (("si", "si"), ("ox", "sio2"), ("alox", "al2o3"),
+                                                          ("sin", "sinx")) if have_nk(f))
+        if passive:
+            base.update(nk_passive=passive)
+    if "dHf" in kw and "dH_atom" not in kw:
+        kw["dH_atom"] = kw["dHf"] * _M_ATOM_SB2SE3 / 96485.0
+    base.update(kw)
+    return Params(**base)

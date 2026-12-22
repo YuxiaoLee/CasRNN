@@ -1,0 +1,33 @@
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/array_model.py:132: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.tf = nn.TransformerEncoder(layer, layers)
+step   1000 loss 0.0925  val |dX| post 0.0975 (mid 0.1525, <=0.1 0.692)  z=0 0.1239 (mid 0.2010)  0.4 min
+step   2000 loss 0.0372  val |dX| post 0.0512 (mid 0.0925, <=0.1 0.838)  z=0 0.0911 (mid 0.1653)  0.7 min
+step   3000 loss 0.0311  val |dX| post 0.0493 (mid 0.0974, <=0.1 0.841)  z=0 0.1010 (mid 0.1912)  1.2 min
+step   4000 loss 0.0283  val |dX| post 0.0438 (mid 0.0870, <=0.1 0.857)  z=0 0.0883 (mid 0.1692)  1.5 min
+step   5000 loss 0.0219  val |dX| post 0.0395 (mid 0.0765, <=0.1 0.885)  z=0 0.0913 (mid 0.1728)  1.8 min
+step   6000 loss 0.0175  val |dX| post 0.0369 (mid 0.0757, <=0.1 0.895)  z=0 0.0908 (mid 0.1738)  2.3 min
+step   7000 loss 0.0132  val |dX| post 0.0349 (mid 0.0747, <=0.1 0.892)  z=0 0.0914 (mid 0.1787)  2.7 min
+step   8000 loss 0.0130  val |dX| post 0.0372 (mid 0.0792, <=0.1 0.884)  z=0 0.0964 (mid 0.1881)  3.1 min
+step   9000 loss 0.0179  val |dX| post 0.0370 (mid 0.0794, <=0.1 0.884)  z=0 0.0925 (mid 0.1798)  3.5 min
+step  10000 loss 0.0104  val |dX| post 0.0400 (mid 0.0828, <=0.1 0.868)  z=0 0.0919 (mid 0.1774)  3.8 min
+step  11000 loss 0.0150  val |dX| post 0.0503 (mid 0.1079, <=0.1 0.834)  z=0 0.1008 (mid 0.1999)  4.1 min
+step  12000 loss 0.0078  val |dX| post 0.0430 (mid 0.0898, <=0.1 0.860)  z=0 0.0923 (mid 0.1787)  4.4 min
+step  13000 loss 0.0080  val |dX| post 0.0485 (mid 0.1017, <=0.1 0.839)  z=0 0.0918 (mid 0.1783)  4.9 min
+step  14000 loss 0.0060  val |dX| post 0.0504 (mid 0.1065, <=0.1 0.833)  z=0 0.0910 (mid 0.1766)  5.2 min
+step  15000 loss 0.0058  val |dX| post 0.0538 (mid 0.1126, <=0.1 0.821)  z=0 0.0900 (mid 0.1745)  6.5 min
+step  16000 loss 0.0054  val |dX| post 0.0538 (mid 0.1115, <=0.1 0.824)  z=0 0.0897 (mid 0.1711)  6.9 min
+step  17000 loss 0.0050  val |dX| post 0.0538 (mid 0.1129, <=0.1 0.823)  z=0 0.0896 (mid 0.1733)  7.2 min
+step  18000 loss 0.0048  val |dX| post 0.0540 (mid 0.1138, <=0.1 0.821)  z=0 0.0897 (mid 0.1732)  7.5 min
+step  19000 loss 0.0045  val |dX| post 0.0555 (mid 0.1169, <=0.1 0.817)  z=0 0.0906 (mid 0.1755)  7.9 min
+step  20000 loss 0.0040  val |dX| post 0.0549 (mid 0.1151, <=0.1 0.821)  z=0 0.0891 (mid 0.1722)  8.2 min
+step  21000 loss 0.0039  val |dX| post 0.0555 (mid 0.1163, <=0.1 0.815)  z=0 0.0896 (mid 0.1726)  8.6 min
+step  22000 loss 0.0037  val |dX| post 0.0552 (mid 0.1149, <=0.1 0.819)  z=0 0.0879 (mid 0.1686)  8.9 min
+step  23000 loss 0.0034  val |dX| post 0.0567 (mid 0.1180, <=0.1 0.811)  z=0 0.0881 (mid 0.1696)  9.3 min
+step  24000 loss 0.0033  val |dX| post 0.0569 (mid 0.1183, <=0.1 0.811)  z=0 0.0880 (mid 0.1693)  9.6 min
+step  25000 loss 0.0035  val |dX| post 0.0569 (mid 0.1184, <=0.1 0.811)  z=0 0.0884 (mid 0.1706)  10.0 min
+step  26000 loss 0.0031  val |dX| post 0.0573 (mid 0.1188, <=0.1 0.811)  z=0 0.0884 (mid 0.1705)  10.4 min
+step  27000 loss 0.0031  val |dX| post 0.0578 (mid 0.1197, <=0.1 0.808)  z=0 0.0887 (mid 0.1711)  10.8 min
+step  28000 loss 0.0030  val |dX| post 0.0573 (mid 0.1187, <=0.1 0.810)  z=0 0.0879 (mid 0.1699)  14.4 min
+step  29000 loss 0.0033  val |dX| post 0.0576 (mid 0.1193, <=0.1 0.808)  z=0 0.0882 (mid 0.1701)  14.7 min
+step  30000 loss 0.0032  val |dX| post 0.0577 (mid 0.1193, <=0.1 0.809)  z=0 0.0881 (mid 0.1700)  15.0 min
+{"name": "array_dz4_b0.001_s0_nou", "args": {"cmd": "train", "split": "val", "workers": 24, "dz": 4, "beta": 0.001, "steps": 30000, "bs": 256, "lr": 0.001, "eval_every": 1000, "seed": 0, "no_u": true, "smoke": false, "tag": ""}, "post": {"mae": 0.0348687618970871, "within_0p1": 0.8923163208076276, "mae_mid": 0.07472044229507446, "n": 5349, "n_mid": 2089}, "zero": {"mae": 0.09144142270088196, "within_0p1": 0.7324733595064498, "mae_mid": 0.1786622405052185, "n": 5349, "n_mid": 2089}}

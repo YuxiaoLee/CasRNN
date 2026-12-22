@@ -1,0 +1,13 @@
+Row programming, test devices, 100 rows x 8 pixels, tolerance 0.1, budget 8 rounds
+prior (isolated thresholds, levels (0.25, 0.5, 0.75)): median [1.161, 1.134, 1.116]
+strategy        rounds    <=8   done done_true   slots
+seq               4.19   0.99  0.999     0.985    24.9
+group3            5.03   0.86  0.973     0.963    12.5
+all               8.16   0.24  0.637     0.630     7.4
+linear            5.19   0.85  0.975     0.958     5.0
+linear_known      4.79   0.76  0.956     0.949     4.5
+linear_pool       3.83   0.92  0.985     0.980     3.8
+
+model_s0          3.83   0.90  0.985     0.974     3.7   (array_dz4_b0.001_s0.pt, 1200 candidates, z on, bracket on, sig_m 0.02, sig_lik 0.05)
+model_phys        3.11   0.96  0.994     0.985     3.1   (array_dz4_b0.001_s0_phys.pt, 1200 candidates, z on, bracket on, sig_m 0.02, sig_lik 0.05)
+model_phys_s1     3.41   0.94  0.990     0.979     3.4   (array_dz4_b0.001_s1_phys.pt, 1200 candidates, z on, bracket on, sig_m 0.02, sig_lik 0.05)

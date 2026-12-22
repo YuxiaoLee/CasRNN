@@ -111,11 +111,16 @@ class Params:
     E_growth: float = 2.2          # eV
     dH_atom: float = 0.141         # eV/atom, driving-force scale (147 kJ/kg x 92.5 g/mol)
     nuc_sigma: float = 0.0         # log-normal spread of the local nucleation propensity
+    nuc_scale: float = 1.0         # multiplies the nucleation rate; 0 switches bulk crystallization off
     kin_nose: tuple = ()           # (T [K], tau [s]): put the nucleation maximum at T with time tau,
                                    # through (T_nuc_low, tau_nuc_low); E_nuc and T_nuc_high are unused
     # electrical
     tcr: float = 1.0e-3            # 1/K, heater temperature coefficient of resistance (ASSUMED)
     r_series: float = 0.0          # series (contact, lead) resistance / heater resistance at T0
+    heater_taper: tuple = ()       # (L0, L_edge): current crosses the cross-section through a channel whose
+                                   # extent along the device grows linearly from L0 at x = 0 to L_edge at the
+                                   # heater edge (bow-tie heaters). Joule density ~ 1/L(x)^2; the pulse power
+                                   # is then per unit length of the narrowest section. (): uniform heater
     heater_R0: float = 45.0        # Ohm, heater resistance at T0; only scales the V and I outputs
     heater_L: float = 200e-6       # m, heater length along the current; only scales V and I
     # optics (ASSUMED constants, no dispersion)
@@ -256,6 +261,14 @@ class Device:
         self.dz_p = self.dz[self.jp0:self.jp1]
         self.heater = mat == HEATER
         self.heater_w = self.area * self.heater
+        # Joule density per unit power (per unit length): uniform, or ~1/L(x)^2 for a tapered channel
+        if p.heater_taper:
+            L0, Le = p.heater_taper
+            w = 1.0 / (L0 + (Le - L0) * np.minimum(self.xc, a_h) / a_h) ** 2
+            w_line = 2 * (w * self.dx)[self.xc < a_h].sum() * p.t_si      # full width, both halves
+            self.q_unit = np.where(self.heater, w[:, None] / w_line, 0.0)
+        else:
+            self.q_unit = np.where(self.heater, 1.0 / (p.w_heater * p.t_si), 0.0)
         self.ox_cols = mat[: self.nxp] == OX
         self.box_cols = mat[: self.nxp] == BOX
         # passive property fields
@@ -322,7 +335,7 @@ class Device:
         out = np.zeros_like(T)
         m = (T > 350.0) & (T < p.Tm - 1e-3)
         Tm_ = T[m]
-        out[m] = np.exp(self.lnA_nuc - self.E_nuc / (KB_EV * Tm_) - self.C_nuc / (Tm_ * (p.Tm - Tm_) ** 2))
+        out[m] = p.nuc_scale * np.exp(self.lnA_nuc - self.E_nuc / (KB_EV * Tm_) - self.C_nuc / (Tm_ * (p.Tm - Tm_) ** 2))
         return out
 
     def growth_speed(self, T):
@@ -614,7 +627,7 @@ class Device:
             else:  # V^2 R_h / (R_h + R_s)^2, with P_nom the heater power at T0
                 P = P_nom * rho_h * (1 + s_ser) ** 2 / (rho_h + s_ser) ** 2
             A, C, bbc = self._assemble(k, rhocp, step)
-            Q = np.where(self.heater, P / (p.w_heater * p.t_si), 0.0) * self.area
+            Q = P * self.q_unit * self.area
             Q[sl] += Q_lat * self.area[sl]
             b = (C / step * T + Q + bbc).ravel()
             Tn = self._solve(A, b, T.ravel(), step, cacheable).reshape(nx, nz)

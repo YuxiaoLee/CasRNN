@@ -1,0 +1,25 @@
+24 devices, 24 to run, 8 events x 8 pixels, no erase
+[1/24] chain 39 W 5.5 um gap 1.6 um  array 247 s, 62 iso runs, total 500 s  elapsed 0.14 h  eta 3.19 h
+[2/24] chain 29 W 13.9 um gap 2.8 um  array 269 s, 53 iso runs, total 506 s  elapsed 0.14 h  eta 1.55 h
+[3/24] chain 79 W 19.4 um gap 4.0 um  array 303 s, 64 iso runs, total 547 s  elapsed 0.15 h  eta 1.06 h
+[4/24] chain 49 W 5.7 um gap 2.5 um  array 361 s, 61 iso runs, total 613 s  elapsed 0.17 h  eta 0.85 h
+[5/24] chain 69 W 12.5 um gap 3.5 um  array 354 s, 71 iso runs, total 735 s  elapsed 0.20 h  eta 0.78 h
+[6/24] chain 19 W 16.1 um gap 7.0 um  array 494 s, 69 iso runs, total 891 s  elapsed 0.25 h  eta 0.74 h
+[7/24] chain 89 W 23.3 um gap 8.6 um  array 478 s, 73 iso runs, total 903 s  elapsed 0.25 h  eta 0.61 h
+[8/24] chain 109 W 7.8 um gap 4.9 um  array 476 s, 66 iso runs, total 914 s  elapsed 0.25 h  eta 0.51 h
+[9/24] chain 99 W 7.1 um gap 7.1 um  array 515 s, 67 iso runs, total 921 s  elapsed 0.26 h  eta 0.43 h
+[10/24] chain 129 W 15.2 um gap 1.7 um  array 261 s, 72 iso runs, total 619 s  elapsed 0.31 h  eta 0.44 h
+[11/24] chain 159 W 18.0 um gap 3.0 um  array 397 s, 79 iso runs, total 727 s  elapsed 0.37 h  eta 0.44 h
+[12/24] chain 139 W 21.6 um gap 4.5 um  array 442 s, 61 iso runs, total 841 s  elapsed 0.37 h  eta 0.37 h
+[13/24] chain 119 W 15.9 um gap 7.0 um  array 947 s, 72 iso runs, total 1348 s  elapsed 0.37 h  eta 0.32 h
+[14/24] chain 169 W 8.2 um gap 7.9 um  array 404 s, 65 iso runs, total 728 s  elapsed 0.41 h  eta 0.29 h
+[15/24] chain 209 W 13.7 um gap 2.8 um  array 364 s, 64 iso runs, total 638 s  elapsed 0.43 h  eta 0.26 h
+[16/24] chain 179 W 9.2 um gap 6.4 um  array 348 s, 61 iso runs, total 694 s  elapsed 0.44 h  eta 0.22 h
+[17/24] chain 219 W 5.4 um gap 2.7 um  array 293 s, 67 iso runs, total 522 s  elapsed 0.46 h  eta 0.19 h
+[18/24] chain 199 W 19.9 um gap 6.0 um  array 406 s, 64 iso runs, total 737 s  elapsed 0.46 h  eta 0.15 h
+[19/24] chain 189 W 10.8 um gap 3.0 um  array 480 s, 68 iso runs, total 757 s  elapsed 0.46 h  eta 0.12 h
+[20/24] chain 59 W 5.8 um gap 1.5 um  array 1246 s, 64 iso runs, total 1755 s  elapsed 0.49 h  eta 0.10 h
+[21/24] chain 9 W 11.0 um gap 8.5 um  array 1090 s, 69 iso runs, total 1830 s  elapsed 0.51 h  eta 0.07 h
+[22/24] chain 239 W 10.3 um gap 9.0 um  array 242 s, 76 iso runs, total 485 s  elapsed 0.51 h  eta 0.05 h
+[23/24] chain 229 W 18.7 um gap 3.8 um  array 467 s, 61 iso runs, total 762 s  elapsed 0.58 h  eta 0.03 h
+[24/24] chain 149 W 10.1 um gap 1.7 um  array 1138 s, 63 iso runs, total 1693 s  elapsed 0.62 h  eta 0.00 h

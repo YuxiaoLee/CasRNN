@@ -17,7 +17,7 @@ Literature compilation of 2026-12-10, for calibrating `pcm_sim.py` and for the d
 | Tm | re-amorphizes above ~890–900 K | 873 K, ~20–30 K low | Vitale22, Sun25 |
 | ΔH fusion | not measured; 147 kJ/kg is GST's value | borrowed | Popescu24 SI |
 | Tx | ~453 K onset in slow in-situ heating; at 595 K it takes ~60 s | – | Aryana21, Vitale22 |
-| kinetics | Ea ≈ 3.2 eV; nucleation-dominated. TTT nose ~820 K. Nothing crystallizes in under 10 ms; sub-second crystallization needs ≥760 K. Device SETs run 25 ms (50 × 0.5 ms) to 1 s; 500 ms at a simulated 550–630 K | nose 740 K with τ ≈ 60 µs, ~170× faster than the measured minimum. 0.3 s at 573 K fits ZhangY21 but not Vitale22. The 2 cm/s growth cap has no source | Vitale22, 2307.06216, Zhang19, ZhangY21, Sun25 |
+| kinetics | Ea ≈ 3.2 eV; nucleation-dominated. TTT nose ~820 K. Nothing crystallizes in under 10 ms; sub-second crystallization needs ≥760 K. Device SETs run 25 ms (50 × 0.5 ms) to 1 s; 500 ms at a simulated 550–630 K | nose 740 K with τ ≈ 60 µs, ~170× faster than the measured minimum. 0.3 s at 573 K fits ZhangY21 but not Vitale22. The 2 cm/s growth cap has no source. A search on 2026-12-20 found no GSST growth velocity at any temperature (WORLD_CHECK.md, growth-kinetics check) | Vitale22, 2307.06216, Zhang19, ZhangY21, Sun25 |
 | n + ik at 1550 nm | a 3.32 + 1.7×10⁻⁴i; c 5.08 + 0.35i (Δn 1.76). Anneal spread c k 0.15–0.48, a n 3.21–3.62 | c 5.10 + 0.002i, ~175× too little loss | Zhang19 SI Note 7; US 10,634,938 |
 | TBC | c-GSST/Al2O3 20 MW/m²K | 100 (as modelled in Aryana23) | Aryana21 |
 
@@ -65,10 +65,11 @@ The Reifenberg07 k values already include interface resistance; do not add TBC o
 | Tm | 879–890 K | NanoDSC; bulk | Lee25, Delaney20, Sun25 |
 | ΔH fusion, ΔH cryst, liquid properties | not found | | |
 | Tg | not detected | DSC/TMA | Cernoskova14 (abs.) |
-| Tx | 473 K (anneal); 493 K at 10 K/min; 624 K at 1.2×10⁵ K/s | – | Delaney21, Ohnishi94 (abs.), Lee25 |
-| Ea | 1.2 eV | Kissinger, NanoDSC | Lee25 |
-| kinetics | Slow crystallizer: a few nuclei, then growth (~300 ms for a full spot at 12 mW). Regrowth from a crystalline rim ≥10 µs. Vitrifies at ~10⁸ K/s quench | laser, 25–200 nm | Lawson22, Lawson24 |
-| device times | SET partial at 5 µs, full at 50–250 µs. RESET 0.4–1 µs; longer pulses fail | doped-Si heaters, 20–30 nm | Ríos22, Fang24, Sun25 |
+| Tx | 473 K (anneal); 493 K at 10 K/min (as-deposited); 624 K at 1.2×10⁵ K/s (film cycled on the NanoDSC chip, i.e. melt-quenched) | – | Delaney21, Ohnishi94 (abs.), Lee25 |
+| Ea | 1.2 eV | Kissinger, NanoDSC, cycled film | Lee25 |
+| kinetics | Slow crystallizer from pristine film: a few nuclei, then growth (~300 ms for a full spot at 12 mW). Marks of several hundred nm inside crystal fully regrow with 10 µs pulses at 12 mW, partially with <1 µs pulses, so the mean rim speed is ≈0.02–0.4 m/s (checked 2026-12-20, WORLD_CHECK.md). Vitrifies at ~10⁸ K/s quench | laser, 25–200 nm | Lawson22, Lawson24 |
+| device times | SET partial at 5 µs, full at 50–250 µs (Ríos: up to 1 ms). RESET 0.4–1 µs; longer pulses fail | doped-Si heaters, 20–30 nm | Ríos22, Fang24, Sun25 |
+| bulk TTT (simulator) | Lee's 624 K peak fixes τ(~620 K) at 0.2–0.3 ms and excludes noses at ≤ 700 K faster than ~3 µs. Ríos 2022 is reproduced with a nose of 750 K, 1–3 µs, if the SET runs near 615 K (3 µm BOX in a 2D model); at the authors' FEM ~520 K the SET would take 10–500 ms (checked 2026-12-21, SB2SE3.md) | – | Lee25, Ríos22 |
 | n + ik at 1550 nm | a 3.285, c 4.050, k < 10⁻⁵ (another fit gives c k 2.1×10⁻⁴). Δn 0.74–0.77 at 1550, 0.82 at 1310 | – | Delaney20 via Delaney21, AryanaO23, Ríos22, Faneca21 |
 | TBC | not found | | |
 

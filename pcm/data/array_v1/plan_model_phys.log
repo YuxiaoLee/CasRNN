@@ -1,0 +1,12 @@
+/home/yuxiao/Yuxiao Li/Cas_RNN/pcm/array_model.py:155: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.tf = nn.TransformerEncoder(layer, layers)
+setup 100 rows: 2.0 min, 1200 candidates
+round 1: 3/100 rows done, 0.116 pixels  18.5 min
+round 2: 48/100 rows done, 0.730 pixels  29.7 min
+round 3: 78/100 rows done, 0.929 pixels  33.2 min
+round 4: 85/100 rows done, 0.965 pixels  34.4 min
+round 5: 91/100 rows done, 0.984 pixels  35.3 min
+round 6: 94/100 rows done, 0.989 pixels  35.8 min
+round 7: 94/100 rows done, 0.990 pixels  36.1 min
+round 8: 96/100 rows done, 0.994 pixels  36.5 min
+model_phys        3.11   0.96  0.994     0.985     3.1   (array_dz4_b0.001_s0_phys.pt, 1200 candidates, z on, bracket on, sig_m 0.02, sig_lik 0.05)

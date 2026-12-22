@@ -34,7 +34,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
 
-from materials import GSST_LIT, gsst_lit, have_nk
+from materials import GSST_LIT, SB2SE3_LIT, gsst_lit, have_nk, sb2se3_lit, sb2se3_tau_low
 from pcm_sim import Device, Pulse
 from gen_dataset import interval_means, pulse_interval_means, to_norm_grid, NS, NU
 
@@ -96,9 +96,72 @@ def device_params(d, dispersion=True):
         cp_low=base["cp_low"] * s, cp_cr=base["cp_cr"] * s, cp_high=base["cp_high"] * s * d["cp_high_scale"],
         dHf=d["dHf"], G_tbc_pcm=d["G_tbc_pcm"],
         kin_nose=(d["T_nose"], d["tau_nose"]), T_nuc_low=595.0, tau_nuc_low=d["tau_low"],
-        u_max=d["u_max"], nuc_sigma=d["nuc_sigma"], nk_mix=d["nk_mix"], n_am_shift=d["n_am_shift"],
+        u_max=d["u_max"], nuc_sigma=d["nuc_sigma"], nuc_scale=d.get("nuc_scale", 1.0), nk_mix=d["nk_mix"], n_am_shift=d["n_am_shift"],
         probes=(("band", BAND),))
     return gsst_lit(dispersion=dispersion, **kw)
+
+
+SB2SE3_NAMES = ["Tm", "k_am", "k_cr", "k_cr_hot", "k_liq", "rhocp_scale", "cp_high_scale", "dHf", "G_tbc_pcm",
+                "T_nose", "tau_nose", "T_dsc", "tau_low", "u_max", "E_growth", "nuc_sigma", "k_scale", "n_am_shift",
+                "n_cr_shift"]
+
+
+def sample_sb2se3_material(rng):
+    """Sb2Se3 material draw (ranges and sources in SB2SE3.md). The bulk-crystallization curve has its
+    nose at T_nose with tau_nose, and tau_low (453 K) is solved so a 1.2e5 K/s scan peaks at T_dsc
+    (624 +- 10 K, Lee 2025 NanoDSC). Rim growth must give >= 10 um in 5 min at 433 K (Wu,
+    arXiv:2312.03629). Draws that fail either are redrawn."""
+    while True:
+        m = dict(
+            Tm=rng.uniform(875.0, 893.0), k_am=rng.uniform(0.18, 0.25), k_cr=rng.uniform(0.60, 0.80),
+            k_cr_hot=rng.uniform(0.30, 0.45), k_liq=_logu(rng, 0.2, 2.0), rhocp_scale=rng.uniform(0.9, 1.1),
+            cp_high_scale=rng.uniform(0.85, 1.25), dHf=rng.uniform(90e3, 140e3), G_tbc_pcm=_logu(rng, 10e6, 100e6),
+            T_nose=rng.uniform(*SB2SE3_T_NOSE), tau_nose=_logu(rng, *SB2SE3_TAU_NOSE), T_dsc=rng.uniform(614.0, 634.0),
+            u_max=_logu(rng, 0.05, 1.0), E_growth=rng.uniform(1.0, 1.4), nuc_sigma=rng.uniform(0.0, 1.0),
+            k_scale=rng.uniform(0.0, 1.0), n_am_shift=rng.uniform(-0.14, 0.0), n_cr_shift=rng.uniform(-0.10, 0.0))
+        tl = sb2se3_tau_low(m["Tm"], m["T_nose"], m["tau_nose"], T_peak=m["T_dsc"])
+        if tl is None:
+            continue
+        m["tau_low"] = tl
+        d = Device(sb2se3_lit(dispersion=False, Tm=m["Tm"], dHf=m["dHf"], u_max=m["u_max"], E_growth=m["E_growth"],
+                              kin_nose=(m["T_nose"], m["tau_nose"]), tau_nuc_low=m["tau_low"],
+                              w_heater=10e-6, t_pcm=60e-9, h_z_pcm=5e-9))
+        if float(d.growth_speed(np.array([433.0]))[0]) * 300.0 >= 10e-6:
+            return m
+
+
+# bulk-crystallization nose (SB2SE3.md Section 4): Lee's 624 K peak at 1.2e5 K/s excludes noses at
+# <= 700 K faster than ~3 us; Rios 2022 needs ~1-3 us (quench residue growing with RESET width) and Lee's
+# Kissinger 1.2 eV points to ~10 us
+SB2SE3_T_NOSE = (730.0, 770.0)
+SB2SE3_TAU_NOSE = (1e-6, 1e-5)
+
+
+def device_params_sb2se3(d, dispersion=True):
+    """device_params for an Sb2Se3 device: geometry entries as in DEV_NAMES, material as SB2SE3_NAMES."""
+    W = d["W"]
+    base = SB2SE3_LIT
+    s = d["rhocp_scale"]
+    kw = dict(
+        w_heater=W, pcm_frac=d["pcm_frac"], t_sub=300e-6, x_max_factor=max(5.0, 100e-6 / W),
+        h_x_fine=min(100e-9, max(10e-9, W / 200)), h_x_pcm=min(1e-6, max(25e-9, W / 60)), h_x_far=20e-6,
+        h_z_pcm=d["t_pcm"] / 24,
+        t_box=d["t_box"], t_si=d["t_si"], t_ox=d["t_ox"], t_pcm=d["t_pcm"], t_alox=d["t_alox"], t_sin=d["t_sin"],
+        passive=(("sin", (2.0, 3100.0, d["sin_cp"])),),
+        tcr=d["tcr"], r_series=d["r_series"], heater_R0=d["R_sheet"] * d["L_heater"] / W, heater_L=d["L_heater"],
+        Tm=d["Tm"], k_am=d["k_am"], k_cr=d["k_cr"], k_cr_hot=d["k_cr_hot"], k_liq=d["k_liq"],
+        cp_low=base["cp_low"] * s, cp_cr=base["cp_cr"] * s, cp_high=base["cp_high"] * s * d["cp_high_scale"],
+        dHf=d["dHf"], G_tbc_pcm=d["G_tbc_pcm"],
+        kin_nose=(d["T_nose"], d["tau_nose"]), T_nuc_low=base["T_nuc_low"], tau_nuc_low=d["tau_low"],
+        u_max=d["u_max"], E_growth=d["E_growth"], nuc_sigma=d["nuc_sigma"], nuc_scale=d.get("nuc_scale", 1.0),
+        k_scale=d["k_scale"], n_am_shift=d["n_am_shift"], n_cr_shift=d["n_cr_shift"],
+        probes=(("band", BAND),))
+    return sb2se3_lit(dispersion=dispersion, **kw)
+
+
+def any_device_params(d, dispersion=True):
+    """GSST or Sb2Se3 device_params, by the 'sb2se3' flag in the device dict."""
+    return device_params_sb2se3(d, dispersion) if d.get("sb2se3") else device_params(d, dispersion)
 
 
 def make_device(rng):

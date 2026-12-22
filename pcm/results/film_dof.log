@@ -1,0 +1,5 @@
+t 60 nm width  1.0 us gap 1.5: [amp 4 / all 5; sv/sv0 1.000 0.962 0.866 0.422 0.058 0.043 0.037 0.008; noise/sv0 0.003; delay-col/amp-col 0.21] [amp 4 / all 6; sv/sv0 1.000 0.998 0.847 0.565 0.069 0.057 0.040 0.013; noise/sv0 0.002; delay-col/amp-col 0.19] (1360s)
+t 220 nm width  0.2 us gap 1.5: [amp 4 / all 6; sv/sv0 1.000 0.912 0.896 0.883 0.068 0.055 0.029 0.026; noise/sv0 0.012; delay-col/amp-col 0.06] [amp 4 / all 4; sv/sv0 1.000 0.818 0.810 0.700 0.049 0.042 0.030 0.024; noise/sv0 0.032; delay-col/amp-col 0.05] (1694s)
+t 60 nm width  5.0 us gap 1.5: [amp 4 / all 8; sv/sv0 1.000 0.817 0.657 0.344 0.208 0.164 0.152 0.126; noise/sv0 0.001; delay-col/amp-col 1.11] [amp 4 / all 8; sv/sv0 1.000 0.848 0.538 0.334 0.230 0.161 0.113 0.082; noise/sv0 0.003; delay-col/amp-col 1.19] (2301s)
+t 220 nm width  5.0 us gap 1.5: [amp 4 / all 8; sv/sv0 1.000 0.820 0.696 0.611 0.283 0.118 0.108 0.081; noise/sv0 0.001; delay-col/amp-col 1.07] [amp 4 / all 8; sv/sv0 1.000 0.768 0.728 0.592 0.260 0.208 0.127 0.074; noise/sv0 0.003; delay-col/amp-col 1.08] (2385s)
+-> /home/yuxiao/Yuxiao Li/Cas_RNN/pcm/results/film_dof.json

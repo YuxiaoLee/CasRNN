@@ -1,0 +1,31 @@
+  Q210/split_any_L00: 41.5 s
+  Q210/split_left_L01: 49.5 s
+  Q210/split_left_L02: 45.6 s
+  Q210/split_left_L03: 47.5 s
+  Q210/split_left_L04: 45.4 s
+  Q210/split_left_L05: 45.6 s
+  Q210/split_left_L06: 48.2 s
+  Q210/split_left_L07: 47.6 s
+  Q210/split_left_L08: 46.4 s
+  Q210/split_left_L09: 46.4 s
+  Q210/split_top_L01: 41.4 s
+  Q210/split_top_L02: 41.5 s
+  Q210/split_top_L03: 43.6 s
+  Q210/split_top_L04: 45.6 s
+  Q210/split_top_L05: 51.5 s
+  Q210/split_top_L06: 42.7 s
+  Q210/split_top_L07: 41.6 s
+  Q210/split_top_L08: 43.8 s
+  Q210/split_top_L09: 45.8 s
+  Q210/split_uniform_L01: 52.2 s
+  Q210/split_uniform_L02: 51.6 s
+  Q210/split_uniform_L03: 49.5 s
+  Q210/split_uniform_L04: 51.7 s
+  Q210/split_uniform_L05: 55.7 s
+  Q210/split_uniform_L06: 50.1 s
+  Q210/split_uniform_L07: 51.3 s
+  Q210/split_uniform_L08: 47.7 s
+  Q210/split_uniform_L09: 52.2 s
+left: eta_up 0.514 0.510 0.506 0.500 0.488 0.466 0.426 0.356 0.241 0.100   ratio max/0 0.194
+top: eta_up 0.514 0.514 0.514 0.514 0.514 0.513 0.512 0.510 0.507 0.502   ratio max/0 0.976
+uniform: eta_up 0.514 0.515 0.515 0.515 0.515 0.516 0.516 0.516 0.520 0.522   ratio max/0 1.015

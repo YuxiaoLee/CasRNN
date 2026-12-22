@@ -336,7 +336,7 @@ def run_event(dev, pulses, t_win, X0=None, seed=None, optics=False):
     w = dev.dx_p[:, None] * dev.dz_p[None, :]
     w = w / w.sum()
     out = dict(trace=r, X_final=X, Xf_mean=np.array([(x * w).sum() for x in X]), R_final=R_f,
-               melt_frac=np.array([(m * w).sum() for m in melted]),
+               melt_frac=np.array([(m * w).sum() for m in melted]), melted=melted,
                T_pcm_peak=np.array([tp.max() for tp in T_peak]), n_steps=n_steps, wall=wall, t_extra=extra,
                settled=bool(max(T[b].max() for b in dev.blocks) <= T_SETTLE))
     out.update({f"R_final_{k}": v for k, v in pr.items()})
