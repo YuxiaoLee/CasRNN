@@ -276,8 +276,9 @@ In the 20–30 nm bin, four of the eight devices reach a partial state on at mos
 - **State replay is exact here** (1.00 / 1.00 on RESET steps). In thin films, a single-pixel simulation started from the true map, with neighbours entering only through the linear effective drive, gives the full row result. The useful job for a learned model in this regime is therefore to reproduce that map-level simulation at lower cost. On accuracy, compact rules already get 89 % of partial steps right.
 - **RESET leaves regrown crystal.** 1 µs never reaches X ≤ 0.05 within 1.7 × onset (24 of 24 devices), and 0.4 µs only in 4 of 24.
   - On fresh pixels that melt, the whole film usually melts (median unmelted share 0). The residue is crystal that regrew during the quench: a median 41 % of the melted volume at 1 µs and 32 % at 0.4 µs.
-  - The Ríos 2022 geometry gave 0.07–0.11 at 1.1 × onset; wide pixels probably cool more slowly than a 0.5 µm rib (not checked).
-  - Fang 2024 and Sun 2025 report working RESETs at 0.5–1 µs on doped-Si platforms. Whether those leave a ~30 % residue has not been checked against their data. This is the largest open validation point for this regime.
+  - Checked against Sun 2025's measured thermal transient (SB2SE3.md section 6). On that quench the bulk residue is 1–5 %, consistent with its one-pulse amorphization. These pixels spend 0.35–2.2 µs between 650 and 850 K, 3–16 × longer than Sun's bridge, and at 1.1 × onset a crystalline top layer often survives and regrows the film. The residue is a property of wide strip pixels on a thick BOX.
+  - Still open: a wide-area heater with a working 1 µs RESET (Fang 2024) would test this slow-quench regime directly.
+  - Narrow pixels (next section): isolated, they quench 2–3 × faster and leave half the residue, but in the row, neighbours fired together slow the quench again, and the history gap does not shrink.
 - **Reflectance.** The median swing is 0.104 (0.002–0.275); 18 of 24 devices have a swing ≥ 0.05. The swing depends on the cap as much as on the film thickness.
 
 **Cost.** The run took 0.67 h with 14 workers and the replay 4.3 min with 16. The median array event is 34 s, against 97 s for the original Sb2Se3 run.
@@ -286,6 +287,65 @@ In the 20–30 nm bin, four of the eight devices reach a partial state on at mos
 OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u world_check.py run --material sb2se3 --protocol pub --tpcm 20 60 --out results/world_check_sb2se3_pub --workers 14
 OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u world_check.py replay --material sb2se3 --tpcm 20 60 --out results/world_check_sb2se3_pub --workers 16
 taskset -c 0-7,12-31 python world_check.py analyze --out results/world_check_sb2se3_pub
+```
+
+### Narrow pixels (2026-12-22)
+`--wrange 1 3 --gaprange 1 3` reruns the published-window check on the same 24 devices: same Sb2Se3 draws, films, event sequences, and drives relative to each device's onset. Pixel width is log-uniform in 1–3 µm and the gap in 1–3 µm, as in Sun 2025's bridges (1–3 µm wide, 1–2 µm apart). The PCM covers 0.6–2.6 µm of each heater.
+
+Results: 795 fired pixel-steps, 277 of them on partial pixels (35 %, against 38 % for the wide pixels). X ±0.1 / R ±0.01, one step from the truth. "Best rule" is the best of scalar / union / overwrite in each row:
+
+| partial steps | wide: n | best rule | state replay | narrow: n | best rule | state replay |
+|---|---|---|---|---|---|---|
+| RESET | 181 | 0.84 / 0.83 | 1.00 / 1.00 | 166 | 0.77 / 0.75 | 0.97 / 0.97 |
+| RESET, X went up | 69 | 0.61 / 0.61 | 1.00 / 1.00 | 69 | 0.49 / 0.48 | 0.94 / 0.94 |
+| RESET, X went down | 76 | 1.00 / 0.97 | 1.00 / 1.00 | 72 | 0.94 / 0.92 | 0.99 / 0.99 |
+| 0.4 µs RESET | 97 | 0.88 / 0.84 | 1.00 / 1.00 | 88 | 0.81 / 0.77 | 1.00 / 1.00 |
+| 1 µs RESET | 84 | 0.83 / 0.88 | 1.00 / 1.00 | 78 | 0.78 / 0.78 | 0.94 / 0.94 |
+| SET | 123 | 0.97 / 0.95 | 0.97 / 0.96 | 111 | 0.93 / 0.92 | 0.95 / 0.93 |
+| all partial | 304 | 0.89 / 0.88 | 0.99 / 0.98 | 277 | 0.83 / 0.82 | 0.96 / 0.95 |
+| fresh pixels | 491 | 1.00 / 0.99 | 1.00 / 0.99 | 518 | 0.97 / 0.97 | 0.97 / 0.97 |
+
+The scalar rule misses X on 4.9 % of fired steps through partial RESETs and on 8.1 % of all fired steps (wide: 3.6 % and 4.4 %). State replay misses 3.4 % (wide: 0.8 %).
+
+**Findings.**
+- **Isolated narrow pixels quench faster.** `validate_sun_sb2se3.py --part pub` on 12 of the narrow devices gives these numbers at 1.3 × onset:
+  - Time between 650 and 850 K: a median 206 ns for 0.4 µs pulses and 440 ns for 1 µs. For six wide devices it is 375 and 962 ns; per device the narrow version is 1.8–2.7 × shorter at 1 µs. Sun's measured bridge gives 137 ns.
+  - Recrystallized share of the melted volume: 0.10 / 0.11, against 0.22 / 0.22 for the wide devices.
+  - In the row, X ≤ 0.05 is reached within 1.7 × onset on 5 of 24 devices with 1 µs pulses and 11 of 24 with 0.4 µs (wide: 0 and 4).
+  - Fresh pixels that melt through keep a median 14 % of the melted volume (wide: 27 %). Pixels that do not melt through regrow most of it, a median 81 %, as before.
+- **The history gap does not shrink.** RESETs that land on a partial pixel and regrow part of its old amorphous region are 42 % of partial RESETs (wide: 38 %). On those steps the best rule is right on 49 % (wide: 61 %).
+- **New: neighbours fired together slow the quench.**
+  - State replay misses 19 of 65 1 µs RESETs (29 %) when both neighbours fire in the same event, but 2 of 178 with at most one firing neighbour, and 0 of 53 with 0.4 µs. At gaps below 1.5 µm it misses 14 of 33 RESETs (42 %) with both neighbours firing. For the wide pixels it misses 0 of 118 such RESETs.
+  - The row ends more crystalline than the replay; the mean X error is −0.06 on 1 µs RESETs with both neighbours firing.
+  - Trace check on chain 149 (W 1.6 µm, gap 1.1 µm, event 2, pixel 4, 1.66 × onset): the peak mean PCM temperature is the same, 1090 K in the row and 1084 K alone. After the peak, however, the pixel spends 2.4 µs between 650 and 850 K in the row against 0.78 µs alone, and ends at X = 0.34 against 0.10.
+  - Melted-through fresh pixels: with 1 µs pulses the recrystallized share grows with the number of firing neighbours (0.15 / 0.19 / 0.27 for 0 / 1 / 2). It does not grow with 0.4 µs pulses (0.11 / 0.10 / 0.07) or for wide pixels.
+  - Why: the linear effective drive matches the temperature at the end of the pulse. Heat from both neighbours crosses a 1–1.5 µm gap in about gap²/D ≈ 1–2.5 µs (D ≈ 1e-6 m²/s for oxide and nitride), so it arrives during the quench and is missing from the single-pixel replay.
+- **What this means for the world model.** In a dense row, a pixel's next state depends on its own map and on what its neighbours do in the same event, through the quench. A per-pixel model with linear coupling misses this, even an exact single-pixel simulation from the true map. There a model of the whole row, taking every pixel's state and pulse, is needed for accuracy, not only for cost.
+  - With 0.4 µs RESET the pixels stay independent (state replay 1.00), but history still costs the compact rules 19 % of partial RESET steps.
+  - A controller that never fires adjacent pixels together, or uses only 0.4 µs RESET, avoids the coupling.
+- **Checked against Sun 2025's five-bridge heater** (`validate_sun_crosstalk.py`, SB2SE3.md section 6). Its five bridges (1–3 µm, 1 µm gaps) are always heated together, so the measured data test the coupling directly.
+  - The heat model reproduces how the peak is shared between the bridges (ratios 0.87 / 0.74 against 0.86 / 0.72 measured).
+  - With the pads in 3D, it reproduces the centre bridge's decay to 1/4 and 1/10 within ~20 %.
+  - In 3D, neighbours lengthen the time the centre spends between 650 and 850 K by 18 % for 400 ns pulses peaking at Tm + 20 K, and by 53–61 % for 1 µs at 1100 K. That is at least as much as in the 2D cut (11 % and 28–53 %), so short pixels do not remove the effect.
+  - In Sun's thin, air-clad stack the quench stays fast, and the neighbours move the bulk residue only from 1.5 % to 2.3 %.
+  - Not tested: Sun measured only with all five on; the neighbours' share comes from the model fitted to the profile and the decay.
+- **The strong effect needs a thick cladding.** In this run, state replay misses 15 of 29 1 µs RESETs with both neighbours firing on devices with 500–1000 nm SiN cladding, against 3 of 26 with ≤ 100 nm (all three on one device with 1.06 µm pixels).
+  - A thick dielectric above the heaters stores heat and carries it sideways, and Sun's air-clad bridges do not test that.
+  - A measured clad array with adjacent pixels fired together would. The pitch should state the effect for clad dense arrays, not for every geometry.
+
+**Cost.** The run took 0.91 h with 8 workers while other jobs held ~19 cores. The replay took 8.9 min. The median array event is 34 s.
+
+```bash
+OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u world_check.py run --material sb2se3 --protocol pub --tpcm 20 60 --wrange 1 3 --gaprange 1 3 --out results/world_check_sb2se3_pub_narrow --workers 8
+OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u world_check.py replay --material sb2se3 --tpcm 20 60 --out results/world_check_sb2se3_pub_narrow --workers 8
+taskset -c 0-7,12-31 python world_check.py analyze --out results/world_check_sb2se3_pub_narrow
+OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u validate_sun_sb2se3.py --part pub --pubdir results/world_check_sb2se3_pub_narrow --key pub_narrow --chains 39 219 9 129 89 79 179 169 19 149 69 49 --workers 8
+# Sun five-bridge check: 2D cases take seconds, a 3D case ~5-8 min and ~3 GB
+OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u validate_sun_crosstalk.py run --workers 6
+OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u validate_sun_crosstalk.py run --box 1 2 --fill oxide --fwhm 1000 --workers 4
+OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u validate_sun_crosstalk.py run --dim 2 --fill oxide --single   # against pcm_sim
+OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u validate_sun_crosstalk.py run --dim 2 --fine                   # grid check
+taskset -c 0-7,12-31 python validate_sun_crosstalk.py analyze
 ```
 
 ## Running

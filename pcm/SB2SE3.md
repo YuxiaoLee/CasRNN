@@ -125,6 +125,68 @@ Published operating windows (WORLD_CHECK.md, "Published Sb2Se3 operating windows
 - On RESET steps that hit partial pixels, the best compact rule scores 0.84 / 0.83 against 1.00 / 1.00 for state replay. When part of the old amorphous region regrows, the best rule drops to ~0.60.
 - SET steps carry no history beyond the cellwise bulk rule (all 0.97).
 - Overall, compact rules miss ~4 % of fired steps here, against ~14 % in the run above.
-- Open: a RESET leaves 32–41 % of the melted volume recrystallized, so full amorphization is not reached within 1.7 × onset. This has not been checked against Fang 2024 or Sun 2025, which report working RESETs at 0.5–1 µs.
+- A RESET leaves 32–41 % of the melted volume recrystallized, so full amorphization is not reached within 1.7 × onset. Section 6 checks this against Sun 2025's measured quench: it comes from the slow cooling of wide strip pixels, not from kinetics that contradict Sun.
 
 Caveat for the runs above: the array geometries keep the GSST film range of 50–400 nm, whereas published Sb2Se3 devices use 20–60 nm films. Thick films are harder to amorphize fully, which favours partial states; the two thickest devices still never reached one.
+
+## 6. Device-level check: Sun 2025 (`validate_sun_sb2se3.py`)
+Sun et al., Nat. Commun. 16, 4291 (2025): main text and SI read; from the authors' data record (DRUM, doi 10.13016/ukb1-uyib) `thermoreflectance.xlsx` read.
+- Type I is the Ríos bow-tie (10 µm waist, 30 nm Sb2Se3, 21 V / 400 ns, Lincoln Lab wafers), so section 4 covers it. Sun adds that one pulse fully amorphizes it, and that multi-level crystallization by repeated 3.4 V / 0.1 ms pulses is lost within 2–3 cycles.
+- New here is a measured thermal transient: thermoreflectance at the centre of the 3 µm wide, 5 µm long bridge of a Type III heater (220 nm Si, n ≈ 10¹⁹), 11 V / 400 ns (rise 95 ns, fall 80 ns), peak rise 365 K, 50 ns steps.
+- The BOX is still not stated. The authors' COMSOL file gives waveguide 500 nm, Si 220 / 110 nm, PCM 30 nm; the layer stack sits in binary geometry files. Their Table S1 lists c_p = 2635 J/kg/K for Sb2Se3, ten times the measured value (not checked whether a typo).
+
+**Model.** One 3 µm strip heater with etched sides, 1 µm of 30 nm Sb2Se3, 30 nm Al2O3, air; BOX 1, 2, 3 µm. The power is fitted to the 365 K peak; every other number is a prediction.
+
+| | rise 10–90 % | decay to 1/2 | to 1/4 | to 1/10 | 800 ns / 10 µs pulse | 95 % of steady |
+|---|---|---|---|---|---|---|
+| measured | 227 ns | 265 ns | 552 ns | 928 ns | ≥ 0.80 (SI S2) | ~2 µs |
+| BOX 1 µm | 298 | 349 | 975 | 1947 | 0.59 | 3.4 µs |
+| BOX 2 µm | 298 | 364 | 1324 | > 2.6 µs | 0.40 | 7.2 µs |
+| BOX 3 µm | 298 | 364 | 1335 | > 2.6 µs | 0.35 | 8.3 µs |
+
+For BOX 2 and 3 µm the decay does not reach 1/10 within the 3 µs window (0.15 of the peak 2.5 µs after it). An earlier version of this table gave the window end, 2575 ns.
+
+**Thermal.** The cross-section cools more slowly than the device: 1.3 × to half the peak, 1.8–2.8 × in the tail, and it reaches steady state 2–4 × later. A 5 µm bridge loses heat through its ends into the contacts and pads, which a 2D cut cannot hold. The 50 ns LED gate smooths the measurement, so the device is if anything faster. Because the 3D loss dominates, the trace does not fix the BOX. Long strip pixels (the arrays of WORLD_CHECK.md) have no such error.
+
+**Five-bridge check (`validate_sun_crosstalk.py`, 2026-12-22).** Type III's five bridges (1 / 1.5 / 3 / 1.5 / 1 µm, 1 µm gaps) sit in parallel, so the transient above was taken with all five heated at the same areal power density. The authors' thermal image and their 11 V profile across the bridges (sheet "Cross Section profile-400ns-11V") show this.
+
+The check is a linear heat model with pcm_sim's materials and interface resistance. Its 2D version reproduces pcm_sim's single-bridge decay to within 0.003 of the peak, and halving the grid changes the results by 1–2 %. It is run as long strips (2D) and as 5 µm bridges between 220 nm Si pads (3D, pads as in the authors' image, metal not modelled). The gaps are air or oxide, and the BOX is 1, 2 or 3 µm.
+
+| centre bridge, all five heated | to 1/2 | to 1/4 | to 1/10 | peak ratio, 1.5 µm / 3 µm | 1 µm / 3 µm |
+|---|---|---|---|---|---|
+| measured | 265 ns | 552 ns | 928 ns | 0.86 | 0.72 |
+| 3D, oxide gaps, BOX 1 / 2 µm | 156 / 157 | 451 / 481 | 1077 / 1538 | 0.87 | 0.74 |
+| 3D, air gaps, BOX 1 µm | 156 | 427 | 1004 | 0.91 | 0.80 |
+| 2D, oxide gaps, BOX 1 / 2 µm | 390 / 413 | 1166 / 1875 | 2340 / > 3.5 µs | 0.85 | 0.72 |
+
+Peak ratios use a 0.25 µm Gaussian blur and change by ≤ 0.02 between 0 and 0.25 µm. Measured values come from 0.25 µm bins.
+- **Heat sharing between bridges matches.** With oxide in the gaps, the peak ratios match in both 2D and 3D; with air gaps they come out too high. The measured gap values (0.71–0.77 of the centre) are well above the model's (0.4–0.6). The image is converted to temperature with one coefficient, which does not hold over the gaps, so the gaps are not compared.
+- **The 3D model gets the measured decay; the 2D cut does not.** The 3D model, with the bridge ends cooled by the pads, gets the decay to 1/4 and 1/10 within ~20 % (BOX 1 µm); 2D is 2–2.5 × slow. The early decay is too fast in 3D (156 against 265 ns); the 50 ns LED gate and the pulse edges are possible causes, not resolved. The 3D model needs 99–105 mW for the 365 K peak; the device drew 153 mW at 11 V, leads and pads included.
+- **The neighbours' share of the centre temperature.** In 3D they supply 6 % of it at the peak, 22–33 % 250–500 ns later and 40–44 % after 1 µs; in 2D, 1 %, 4–8 % and 16–17 %. The model infers this split; Sun did not measure a bridge on its own.
+- **RESET-like quench**, each trace scaled linearly to its peak (no latent heat). The time between 650 and 850 K after the peak, all five / centre alone:
+  - 400 ns, peak at Tm + 20 K: 79 / 67 ns in 3D (+18 %), 210 / 189 ns in 2D (+11 %).
+  - 1 µs, peak 1100 K: 165 / 108 ns in 3D (+53 %; BOX 2 µm +61 %), 465 / 364 ns in 2D (+28 %; BOX 2 µm +53 %).
+  - The neighbours therefore slow the quench at least as much, relative to the bridge's own decay, in the short 3D bridges as in long strips. Their effect grows with drive and pulse length.
+- **In Sun's thin, air-clad stack the absolute effect is small.** With the 3 µs nose, the bulk residue goes from 1.5 % to 2.3 % (3D, 1 µs, 1100 K). The 3D quench through the nose window (67–79 ns) is faster than the measured one (137 ns), because the early decay is too fast.
+
+**Kinetics on the measured quench.** Bulk crystallization integrated along the measured decay, scaled to a peak 20 K above Tm. The whole cell melts, so no crystal seeds remain and bulk crystallization is the only path.
+
+| nose at 750 K | measured decay | model decay, same heater | full 2D RESET at 1.1 × onset, 400 ns / 1 µs |
+|---|---|---|---|
+| 1 µs | 0.050 | 0.070 | 0.089 / 0.14 |
+| 3 µs | 0.019 | 0.027 | 0.034 / 0.056 |
+| 10 µs | 0.007 | 0.010 | 0.012 / 0.020 |
+
+- On the measured quench the film spends 137 ns between 650 and 850 K (195 ns on the model's decay). BOX 2 and 3 µm give the same numbers.
+- Sun Type I and Ríos amorphize with one 400 ns pulse. The 3 and 10 µs noses leave ≤ 3 %, the 1 µs nose 9 %. Section 4 needs the residue to grow appreciably for 1–10 µs pulses, so the 3 µs nose fits both.
+
+**Where the world-check residue comes from** (WORLD_CHECK.md, published windows). Six of its devices (pixels 5.4–23 µm wide), isolated pixel, RESET at 1.1 / 1.3 / 1.7 × the linear melting-onset estimate:
+- At 1.1 × the film often does not melt through. Under a thick SiN top layer (0.26–0.73 µm) only 34–60 % of the film melts; elsewhere a thin top layer can stay crystalline. That crystal regrows through the whole 24–46 nm thickness during the quench: in the pixels that did not melt through, 32–100 % of the melted volume comes back, while bulk crystallization on the same decay explains only 2–20 %.
+- At 1.7 × every film melts through, and at 1.3 × all but two thick-SiN pixels with 400 ns pulses (83 % and 93 % melted). The residue (4–46 %) is then mostly bulk crystallization: these pixels spend 0.35–2.2 µs between 650 and 850 K, 3–16 × longer than Sun's measured bridge. A harder drive heats the surroundings and slows the quench, so the residue grows with amplitude. That is why no device reached X ≤ 0.05 within 1.7 × onset.
+- The residue therefore reflects the slow quench of wide strip pixels on a micron-thick BOX, not kinetics that contradict Sun. Sun and Ríos use narrow or short heaters and do not test that regime. A wide-area heater with a working 1 µs RESET would (Fang 2024's doped-Si metasurface).
+- The same devices with 1–3 µm pixels (`--part pub --key pub_narrow`, 12 devices) spend 1.8–2.7 × less time between 650 and 850 K: a median 206 ns at 0.4 µs and 440 ns at 1 µs, at 1.3 × onset. Their residue halves, to 0.10–0.11 of the melted volume. In a row, however, neighbours fired together slow the quench again (WORLD_CHECK.md, narrow pixels).
+
+**Not tested.**
+- Type II multi-level (five 10 × 2 µm bridges; 500–600 ns at 12–12.96 V; at most ~0.23π, which Sun reads as less than a third of the cell switching) needs a cut along the waveguide and the bridge resistance, which is not given.
+- Its 250 µs SET at 4.32–4.8 V relies on crystal left between the bridges; it is the same open SET-temperature question as in section 4.
+- Loss of levels with cycling (Type I within 2–3 cycles; Type II levels 1 and 2 merge after 19 cycles) needs a nucleation memory the model does not have.

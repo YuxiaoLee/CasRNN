@@ -1,0 +1,6 @@
+d3_box1_oxide: 112554 cells (74 x 39 x 39), factor 80 s, total 335 s
+d3_box2_oxide: 124098 cells (74 x 39 x 43), factor 75 s, total 371 s
+d3_box1_air: 112554 cells (74 x 39 x 39), factor 72 s, total 397 s
+d3_box2_air: 124098 cells (74 x 39 x 43), factor 89 s, total 411 s
+d3_box3_oxide: 135642 cells (74 x 39 x 47), factor 120 s, total 495 s
+d3_box3_air: 135642 cells (74 x 39 x 47), factor 122 s, total 510 s

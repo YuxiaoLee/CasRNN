@@ -1,0 +1,228 @@
+measured centre (all five on): rise 227 ns, decay to 1/2 265, 1/4 552, 1/10 928 ns
+
+d2_box1_air: q for 365 K = 1.46e+09 W/m^2
+  all on        rise  299  1/2  398  1/4  1123  1/10  2217 ns
+  centre alone  rise  299  1/2  377  1/4  1000  1/10  1917 ns
+  neighbours' share of the centre temperature: +0ns 0.00  +250ns 0.02  +500ns 0.04  +1000ns 0.10
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 221 ns all on, 211 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.079/0.076/0.050  3us 0.031/0.029/0.019  10us 0.011/0.011/0.007
+  profile sigma_0um    mid/centre 0.93 outer/centre 0.86  gap c-m 0.45 gap m-o 0.42
+  profile sigma_0.25um mid/centre 0.93 outer/centre 0.85  gap c-m 0.55 gap m-o 0.51
+  profile sigma_0.4um  mid/centre 0.91 outer/centre 0.80  gap c-m 0.64 gap m-o 0.60
+
+d2_box1_air_fine: q for 365 K = 1.48e+09 W/m^2
+  all on        rise  299  1/2  400  1/4  1127  1/10  2221 ns
+  centre alone  rise  299  1/2  379  1/4  1003  1/10  1918 ns
+  neighbours' share of the centre temperature: +0ns 0.00  +250ns 0.02  +500ns 0.04  +1000ns 0.11
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 223 ns all on, 212 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.080/0.077/0.050  3us 0.031/0.030/0.019  10us 0.011/0.011/0.007
+  profile sigma_0um    mid/centre 0.92 outer/centre 0.85  gap c-m 0.47 gap m-o 0.44
+  profile sigma_0.25um mid/centre 0.92 outer/centre 0.84  gap c-m 0.57 gap m-o 0.53
+  profile sigma_0.4um  mid/centre 0.91 outer/centre 0.79  gap c-m 0.66 gap m-o 0.62
+
+d2_box1_oxide: q for 365 K = 1.61e+09 W/m^2
+  all on        rise  299  1/2  390  1/4  1166  1/10  2340 ns
+  centre alone  rise  298  1/2  346  1/4   953  1/10  1879 ns
+  neighbours' share of the centre temperature: +0ns 0.01  +250ns 0.04  +500ns 0.08  +1000ns 0.17
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 210 ns all on, 189 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.075/0.069/0.050  3us 0.029/0.026/0.019  10us 0.011/0.009/0.007
+  profile sigma_0um    mid/centre 0.85 outer/centre 0.74  gap c-m 0.36 gap m-o 0.32
+  profile sigma_0.25um mid/centre 0.85 outer/centre 0.72  gap c-m 0.47 gap m-o 0.41
+  profile sigma_0.4um  mid/centre 0.83 outer/centre 0.67  gap c-m 0.57 gap m-o 0.50
+
+d2_box1_oxide_fine: q for 365 K = 1.62e+09 W/m^2
+  all on        rise  299  1/2  394  1/4  1174  1/10  2348 ns
+  centre alone  rise  298  1/2  350  1/4   960  1/10  1885 ns
+  neighbours' share of the centre temperature: +0ns 0.01  +250ns 0.04  +500ns 0.09  +1000ns 0.18
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 214 ns all on, 192 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.076/0.069/0.050  3us 0.030/0.027/0.019  10us 0.011/0.010/0.007
+  profile sigma_0um    mid/centre 0.85 outer/centre 0.73  gap c-m 0.36 gap m-o 0.32
+  profile sigma_0.25um mid/centre 0.85 outer/centre 0.72  gap c-m 0.48 gap m-o 0.42
+  profile sigma_0.4um  mid/centre 0.83 outer/centre 0.67  gap c-m 0.58 gap m-o 0.51
+
+d2_box1_oxide_single: q for 365 K = 1.62e+09 W/m^2
+  all on        rise  298  1/2  346  1/4   964  1/10  1927 ns
+  centre alone  rise  298  1/2  346  1/4   964  1/10  1927 ns
+  neighbours' share of the centre temperature: +0ns 0.00  +250ns 0.00  +500ns 0.00  +1000ns 0.00
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 190 ns all on, 190 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.069/0.069/0.050  3us 0.026/0.026/0.019  10us 0.010/0.010/0.007
+  profile sigma_0um    mid/centre 0.00 outer/centre 0.00  gap c-m 0.19 gap m-o 0.00
+  profile sigma_0.25um mid/centre 0.00 outer/centre 0.00  gap c-m 0.25 gap m-o 0.00
+  profile sigma_0.4um  mid/centre 0.00 outer/centre 0.00  gap c-m 0.31 gap m-o 0.00
+
+d2_box1_oxide_w1000ns: q for 365 K = 9.61e+08 W/m^2
+  all on        rise  752  1/2  558  1/4  1400  1/10  2614 ns
+  centre alone  rise  737  1/2  460  1/4  1119  1/10  2082 ns
+  neighbours' share of the centre temperature: +0ns 0.04  +250ns 0.08  +500ns 0.13  +1000ns 0.21
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 324 ns all on, 266 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.116/0.097/0.050  3us 0.045/0.037/0.019  10us 0.016/0.013/0.007
+  profile sigma_0um    mid/centre 0.83 outer/centre 0.68  gap c-m 0.57 gap m-o 0.48
+  profile sigma_0.25um mid/centre 0.83 outer/centre 0.68  gap c-m 0.64 gap m-o 0.53
+  profile sigma_0.4um  mid/centre 0.82 outer/centre 0.65  gap c-m 0.70 gap m-o 0.59
+
+d2_box2_air: q for 365 K = 1.46e+09 W/m^2
+  all on        rise  299  1/2  421  1/4  1762  1/10  3525 ns
+  centre alone  rise  299  1/2  395  1/4  1371  1/10  3525 ns
+  neighbours' share of the centre temperature: +0ns 0.00  +250ns 0.01  +500ns 0.04  +1000ns 0.09
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 228 ns all on, 218 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.081/0.078/0.050  3us 0.032/0.030/0.019  10us 0.011/0.011/0.007
+  profile sigma_0um    mid/centre 0.93 outer/centre 0.86  gap c-m 0.45 gap m-o 0.42
+  profile sigma_0.25um mid/centre 0.93 outer/centre 0.85  gap c-m 0.55 gap m-o 0.51
+  profile sigma_0.4um  mid/centre 0.91 outer/centre 0.80  gap c-m 0.64 gap m-o 0.60
+
+d2_box2_air_fine: q for 365 K = 1.48e+09 W/m^2
+  all on        rise  299  1/2  424  1/4  1784  1/10  3523 ns
+  centre alone  rise  299  1/2  398  1/4  1379  1/10  3525 ns
+  neighbours' share of the centre temperature: +0ns 0.00  +250ns 0.02  +500ns 0.04  +1000ns 0.10
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 231 ns all on, 219 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.082/0.079/0.050  3us 0.032/0.030/0.019  10us 0.012/0.011/0.007
+  profile sigma_0um    mid/centre 0.92 outer/centre 0.85  gap c-m 0.47 gap m-o 0.44
+  profile sigma_0.25um mid/centre 0.92 outer/centre 0.84  gap c-m 0.57 gap m-o 0.53
+  profile sigma_0.4um  mid/centre 0.91 outer/centre 0.79  gap c-m 0.66 gap m-o 0.62
+
+d2_box2_oxide: q for 365 K = 1.61e+09 W/m^2
+  all on        rise  299  1/2  413  1/4  1875  1/10  3528 ns
+  centre alone  rise  298  1/2  360  1/4  1268  1/10  3527 ns
+  neighbours' share of the centre temperature: +0ns 0.01  +250ns 0.04  +500ns 0.08  +1000ns 0.16
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 217 ns all on, 195 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.077/0.070/0.050  3us 0.030/0.027/0.019  10us 0.011/0.010/0.007
+  profile sigma_0um    mid/centre 0.85 outer/centre 0.74  gap c-m 0.36 gap m-o 0.32
+  profile sigma_0.25um mid/centre 0.85 outer/centre 0.72  gap c-m 0.47 gap m-o 0.41
+  profile sigma_0.4um  mid/centre 0.83 outer/centre 0.67  gap c-m 0.57 gap m-o 0.50
+
+d2_box2_oxide_fine: q for 365 K = 1.62e+09 W/m^2
+  all on        rise  299  1/2  418  1/4  1902  1/10  3525 ns
+  centre alone  rise  298  1/2  365  1/4  1282  1/10  3528 ns
+  neighbours' share of the centre temperature: +0ns 0.01  +250ns 0.04  +500ns 0.08  +1000ns 0.16
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 221 ns all on, 197 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.078/0.071/0.050  3us 0.031/0.027/0.019  10us 0.011/0.010/0.007
+  profile sigma_0um    mid/centre 0.85 outer/centre 0.73  gap c-m 0.36 gap m-o 0.32
+  profile sigma_0.25um mid/centre 0.85 outer/centre 0.72  gap c-m 0.48 gap m-o 0.42
+  profile sigma_0.4um  mid/centre 0.83 outer/centre 0.67  gap c-m 0.58 gap m-o 0.51
+
+d2_box2_oxide_single: q for 365 K = 1.62e+09 W/m^2
+  all on        rise  298  1/2  361  1/4  1304  1/10  3528 ns
+  centre alone  rise  298  1/2  361  1/4  1304  1/10  3528 ns
+  neighbours' share of the centre temperature: +0ns 0.00  +250ns 0.00  +500ns 0.00  +1000ns 0.00
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 195 ns all on, 195 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.070/0.070/0.050  3us 0.027/0.027/0.019  10us 0.010/0.010/0.007
+  profile sigma_0um    mid/centre 0.00 outer/centre 0.00  gap c-m 0.19 gap m-o 0.00
+  profile sigma_0.25um mid/centre 0.00 outer/centre 0.00  gap c-m 0.25 gap m-o 0.00
+  profile sigma_0.4um  mid/centre 0.00 outer/centre 0.00  gap c-m 0.31 gap m-o 0.00
+
+d2_box2_oxide_w1000ns: q for 365 K = 9.44e+08 W/m^2
+  all on        rise  763  1/2  766  1/4  2935  1/10  2940 ns
+  centre alone  rise  749  1/2  569  1/4  1897  1/10  2940 ns
+  neighbours' share of the centre temperature: +0ns 0.03  +250ns 0.08  +500ns 0.12  +1000ns 0.19
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 416 ns all on, 319 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.143/0.113/0.050  3us 0.057/0.044/0.019  10us 0.021/0.016/0.007
+  profile sigma_0um    mid/centre 0.83 outer/centre 0.68  gap c-m 0.57 gap m-o 0.48
+  profile sigma_0.25um mid/centre 0.83 outer/centre 0.68  gap c-m 0.64 gap m-o 0.53
+  profile sigma_0.4um  mid/centre 0.82 outer/centre 0.64  gap c-m 0.70 gap m-o 0.59
+
+d2_box3_air: q for 365 K = 1.46e+09 W/m^2
+  all on        rise  299  1/2  423  1/4  1828  1/10  3525 ns
+  centre alone  rise  299  1/2  397  1/4  1389  1/10  3525 ns
+  neighbours' share of the centre temperature: +0ns 0.00  +250ns 0.02  +500ns 0.04  +1000ns 0.09
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 229 ns all on, 218 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.082/0.078/0.050  3us 0.032/0.030/0.019  10us 0.012/0.011/0.007
+  profile sigma_0um    mid/centre 0.93 outer/centre 0.86  gap c-m 0.45 gap m-o 0.42
+  profile sigma_0.25um mid/centre 0.93 outer/centre 0.85  gap c-m 0.55 gap m-o 0.51
+  profile sigma_0.4um  mid/centre 0.91 outer/centre 0.80  gap c-m 0.64 gap m-o 0.60
+
+d2_box3_air_fine: q for 365 K = 1.48e+09 W/m^2
+  all on        rise  299  1/2  424  1/4  1849  1/10  3523 ns
+  centre alone  rise  299  1/2  399  1/4  1394  1/10  3525 ns
+  neighbours' share of the centre temperature: +0ns 0.00  +250ns 0.02  +500ns 0.04  +1000ns 0.10
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 231 ns all on, 219 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.082/0.079/0.050  3us 0.032/0.030/0.019  10us 0.012/0.011/0.007
+  profile sigma_0um    mid/centre 0.92 outer/centre 0.85  gap c-m 0.47 gap m-o 0.44
+  profile sigma_0.25um mid/centre 0.92 outer/centre 0.84  gap c-m 0.57 gap m-o 0.53
+  profile sigma_0.4um  mid/centre 0.91 outer/centre 0.79  gap c-m 0.66 gap m-o 0.62
+
+d2_box3_oxide: q for 365 K = 1.61e+09 W/m^2
+  all on        rise  299  1/2  414  1/4  1960  1/10  3528 ns
+  centre alone  rise  298  1/2  361  1/4  1282  1/10  3528 ns
+  neighbours' share of the centre temperature: +0ns 0.01  +250ns 0.04  +500ns 0.08  +1000ns 0.16
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 218 ns all on, 195 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.077/0.070/0.050  3us 0.030/0.027/0.019  10us 0.011/0.010/0.007
+  profile sigma_0um    mid/centre 0.85 outer/centre 0.74  gap c-m 0.36 gap m-o 0.32
+  profile sigma_0.25um mid/centre 0.85 outer/centre 0.72  gap c-m 0.47 gap m-o 0.41
+  profile sigma_0.4um  mid/centre 0.83 outer/centre 0.67  gap c-m 0.57 gap m-o 0.50
+
+d2_box3_oxide_fine: q for 365 K = 1.62e+09 W/m^2
+  all on        rise  299  1/2  419  1/4  1986  1/10  3525 ns
+  centre alone  rise  298  1/2  365  1/4  1293  1/10  3528 ns
+  neighbours' share of the centre temperature: +0ns 0.01  +250ns 0.04  +500ns 0.08  +1000ns 0.16
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 222 ns all on, 198 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.078/0.071/0.050  3us 0.031/0.027/0.019  10us 0.011/0.010/0.007
+  profile sigma_0um    mid/centre 0.85 outer/centre 0.73  gap c-m 0.36 gap m-o 0.32
+  profile sigma_0.25um mid/centre 0.85 outer/centre 0.72  gap c-m 0.48 gap m-o 0.42
+  profile sigma_0.4um  mid/centre 0.83 outer/centre 0.67  gap c-m 0.58 gap m-o 0.51
+
+d2_box3_oxide_single: q for 365 K = 1.62e+09 W/m^2
+  all on        rise  298  1/2  362  1/4  1319  1/10  3528 ns
+  centre alone  rise  298  1/2  362  1/4  1319  1/10  3528 ns
+  neighbours' share of the centre temperature: +0ns 0.00  +250ns 0.00  +500ns 0.00  +1000ns 0.00
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 195 ns all on, 195 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.070/0.070/0.050  3us 0.027/0.027/0.019  10us 0.010/0.010/0.007
+  profile sigma_0um    mid/centre 0.00 outer/centre 0.00  gap c-m 0.19 gap m-o 0.00
+  profile sigma_0.25um mid/centre 0.00 outer/centre 0.00  gap c-m 0.25 gap m-o 0.00
+  profile sigma_0.4um  mid/centre 0.00 outer/centre 0.00  gap c-m 0.31 gap m-o 0.00
+
+d3_box1_air: q for 365 K = 2.49e+09 W/m^2, P = 100 mW (measured 153 mW incl. leads)
+  all on        rise  276  1/2  156  1/4   427  1/10  1004 ns
+  centre alone  rise  265  1/2  133  1/4   320  1/10   725 ns
+  neighbours' share of the centre temperature: +0ns 0.07  +250ns 0.23  +500ns 0.32  +1000ns 0.44
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 79 ns all on, 67 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.026/0.022/0.050  3us 0.010/0.008/0.019  10us 0.003/0.003/0.007
+  profile sigma_0um    mid/centre 0.91 outer/centre 0.81  gap c-m 0.48 gap m-o 0.44
+  profile sigma_0.25um mid/centre 0.91 outer/centre 0.80  gap c-m 0.57 gap m-o 0.52
+  profile sigma_0.4um  mid/centre 0.90 outer/centre 0.75  gap c-m 0.66 gap m-o 0.60
+
+d3_box1_oxide: q for 365 K = 2.63e+09 W/m^2, P = 105 mW (measured 153 mW incl. leads)
+  all on        rise  278  1/2  156  1/4   451  1/10  1077 ns
+  centre alone  rise  266  1/2  133  1/4   329  1/10   760 ns
+  neighbours' share of the centre temperature: +0ns 0.06  +250ns 0.23  +500ns 0.33  +1000ns 0.44
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 79 ns all on, 67 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.025/0.022/0.050  3us 0.010/0.008/0.019  10us 0.003/0.003/0.007
+  profile sigma_0um    mid/centre 0.87 outer/centre 0.75  gap c-m 0.39 gap m-o 0.35
+  profile sigma_0.25um mid/centre 0.87 outer/centre 0.74  gap c-m 0.49 gap m-o 0.44
+  profile sigma_0.4um  mid/centre 0.86 outer/centre 0.69  gap c-m 0.60 gap m-o 0.53
+
+d3_box1_oxide_w1000ns: q for 365 K = 1.94e+09 W/m^2, P = 78 mW (measured 153 mW incl. leads)
+  all on        rise  650  1/2  219  1/4   618  1/10  1324 ns
+  centre alone  rise  574  1/2  168  1/4   427  1/10   936 ns
+  neighbours' share of the centre temperature: +0ns 0.13  +250ns 0.28  +500ns 0.37  +1000ns 0.47
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 110 ns all on, 83 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.037/0.027/0.050  3us 0.014/0.010/0.019  10us 0.005/0.004/0.007
+  profile sigma_0um    mid/centre 0.87 outer/centre 0.72  gap c-m 0.61 gap m-o 0.53
+  profile sigma_0.25um mid/centre 0.87 outer/centre 0.72  gap c-m 0.67 gap m-o 0.58
+  profile sigma_0.4um  mid/centre 0.86 outer/centre 0.69  gap c-m 0.74 gap m-o 0.63
+
+d3_box2_air: q for 365 K = 2.49e+09 W/m^2, P = 99 mW (measured 153 mW incl. leads)
+  all on        rise  277  1/2  157  1/4   451  1/10  1399 ns
+  centre alone  rise  265  1/2  134  1/4   329  1/10   865 ns
+  neighbours' share of the centre temperature: +0ns 0.07  +250ns 0.23  +500ns 0.31  +1000ns 0.40
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 79 ns all on, 67 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.026/0.022/0.050  3us 0.010/0.008/0.019  10us 0.004/0.003/0.007
+  profile sigma_0um    mid/centre 0.91 outer/centre 0.81  gap c-m 0.48 gap m-o 0.44
+  profile sigma_0.25um mid/centre 0.91 outer/centre 0.80  gap c-m 0.57 gap m-o 0.52
+  profile sigma_0.4um  mid/centre 0.90 outer/centre 0.75  gap c-m 0.66 gap m-o 0.60
+
+d3_box2_oxide: q for 365 K = 2.63e+09 W/m^2, P = 105 mW (measured 153 mW incl. leads)
+  all on        rise  278  1/2  157  1/4   481  1/10  1538 ns
+  centre alone  rise  267  1/2  133  1/4   338  1/10   918 ns
+  neighbours' share of the centre temperature: +0ns 0.06  +250ns 0.22  +500ns 0.32  +1000ns 0.41
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 79 ns all on, 67 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.025/0.022/0.050  3us 0.010/0.008/0.019  10us 0.003/0.003/0.007
+  profile sigma_0um    mid/centre 0.87 outer/centre 0.75  gap c-m 0.39 gap m-o 0.35
+  profile sigma_0.25um mid/centre 0.87 outer/centre 0.74  gap c-m 0.49 gap m-o 0.44
+  profile sigma_0.4um  mid/centre 0.86 outer/centre 0.69  gap c-m 0.60 gap m-o 0.53
+
+d3_box2_oxide_w1000ns: q for 365 K = 1.91e+09 W/m^2, P = 76 mW (measured 153 mW incl. leads)
+  all on        rise  673  1/2  227  1/4   810  1/10  2419 ns
+  centre alone  rise  601  1/2  176  1/4   503  1/10  1450 ns
+  neighbours' share of the centre temperature: +0ns 0.13  +250ns 0.28  +500ns 0.36  +1000ns 0.43
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 118 ns all on, 87 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.040/0.029/0.050  3us 0.015/0.011/0.019  10us 0.006/0.004/0.007
+  profile sigma_0um    mid/centre 0.87 outer/centre 0.72  gap c-m 0.62 gap m-o 0.53
+  profile sigma_0.25um mid/centre 0.87 outer/centre 0.72  gap c-m 0.68 gap m-o 0.58
+  profile sigma_0.4um  mid/centre 0.86 outer/centre 0.68  gap c-m 0.74 gap m-o 0.63
+
+d3_box3_air: q for 365 K = 2.49e+09 W/m^2, P = 99 mW (measured 153 mW incl. leads)
+  all on        rise  277  1/2  157  1/4   453  1/10  1422 ns
+  centre alone  rise  265  1/2  134  1/4   329  1/10   869 ns
+  neighbours' share of the centre temperature: +0ns 0.07  +250ns 0.23  +500ns 0.31  +1000ns 0.40
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 79 ns all on, 67 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.026/0.022/0.050  3us 0.010/0.008/0.019  10us 0.004/0.003/0.007
+  profile sigma_0um    mid/centre 0.91 outer/centre 0.81  gap c-m 0.48 gap m-o 0.44
+  profile sigma_0.25um mid/centre 0.91 outer/centre 0.80  gap c-m 0.57 gap m-o 0.52
+  profile sigma_0.4um  mid/centre 0.90 outer/centre 0.75  gap c-m 0.66 gap m-o 0.60
+
+d3_box3_oxide: q for 365 K = 2.63e+09 W/m^2, P = 105 mW (measured 153 mW incl. leads)
+  all on        rise  278  1/2  157  1/4   482  1/10  1570 ns
+  centre alone  rise  267  1/2  134  1/4   339  1/10   922 ns
+  neighbours' share of the centre temperature: +0ns 0.06  +250ns 0.22  +500ns 0.32  +1000ns 0.41
+  RESET-like quench (peak Tm + 20 K): 650-850 K for 79 ns all on, 67 ns alone (measured decay 137 ns); residue all on / alone / measured: 1us 0.026/0.022/0.050  3us 0.010/0.008/0.019  10us 0.004/0.003/0.007
+  profile sigma_0um    mid/centre 0.87 outer/centre 0.75  gap c-m 0.39 gap m-o 0.35
+  profile sigma_0.25um mid/centre 0.87 outer/centre 0.74  gap c-m 0.49 gap m-o 0.44
+  profile sigma_0.4um  mid/centre 0.86 outer/centre 0.69  gap c-m 0.60 gap m-o 0.53
+
+measured profile (11 V, 0.25 um bins, centre 377 K at 23.87 um): mid/centre 0.86 outer/centre 0.72 gap c-m 0.77 gap m-o 0.71

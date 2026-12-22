@@ -28,7 +28,9 @@ For SET events every compact model uses the cellwise bulk rule X_new = X_old + (
 M_am the isolated pixel's final map after the same pulse from fully amorphous (exact for nucleation-only
 kinetics at an unchanged temperature history); cells the isolated pixel melted take M_am. The scalar
 model applies it to the mean X and reads R from a uniform film. --tpcm LO HI (nm) redraws the film
-thickness per device, log-uniform (published Sb2Se3 devices use 20-30 nm).
+thickness per device, log-uniform (published Sb2Se3 devices use 20-30 nm). --wrange / --gaprange LO HI (um)
+replace gen_array's pixel width (5-25 um) and gap (1.5-10 um) ranges; the draws keep the same random stream.
+Narrow pixels as in Sun 2025's bridges (1-3 um wide, 1-2 um apart): --wrange 1 3 --gaprange 1 3.
 
 Usage:
   OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u world_check.py test
@@ -111,11 +113,11 @@ class Iso:
         return out
 
 
-def run_device(chain, dd, steps=STEPS, out_dir=OUT, protocol="v1"):
+def run_device(chain, dd, steps=STEPS, out_dir=OUT, protocol="v1", w_range=None, gap_range=None):
     t0 = time.time()
     rng = np.random.default_rng(SEED + chain)
-    dd = dict(dd, W=GA._logu(rng, *GA.W_RANGE))
-    gap = GA._logu(rng, *GA.GAP_RANGE)
+    dd = dict(dd, W=GA._logu(rng, *(w_range or GA.W_RANGE)))
+    gap = GA._logu(rng, *(gap_range or GA.GAP_RANGE))
     prm = G.any_device_params(dd)
     dev = ArrayDevice(prm, N_PIX, gap)
     dev1 = ArrayDevice(G.any_device_params(dd), 1, gap)
@@ -265,14 +267,15 @@ def _devices(split, n, umax=None, material="gsst", mech="both", tpcm=None):
     return names, devs
 
 
-def run(n, workers, split="test", out_dir=OUT, umax=None, material="gsst", mech="both", tpcm=None, protocol="v1"):
+def run(n, workers, split="test", out_dir=OUT, umax=None, material="gsst", mech="both", tpcm=None, protocol="v1",
+        w_range=None, gap_range=None):
     names, devs = _devices(split, n, umax, material, mech, tpcm)
     os.makedirs(out_dir, exist_ok=True)
     todo = [(c, dd) for c, dd in devs if not os.path.exists(os.path.join(out_dir, f"dev_{c}.npz"))]
     print(f"{len(devs)} devices, {len(todo)} to run, {STEPS} events x {N_PIX} pixels, no erase", flush=True)
     t0 = time.time()
     with ProcessPoolExecutor(workers) as ex:
-        futs = [ex.submit(run_device, c, dd, STEPS, out_dir, protocol) for c, dd in todo]
+        futs = [ex.submit(run_device, c, dd, STEPS, out_dir, protocol, w_range, gap_range) for c, dd in todo]
         for j, f in enumerate(as_completed(futs), 1):
             r = f.result()
             el = time.time() - t0
@@ -429,12 +432,17 @@ if __name__ == "__main__":
                     help="pub: Sb2Se3 published windows (1 / 0.4 us RESET, 50 us low-power SET)")
     ap.add_argument("--tpcm", type=float, nargs=2, default=None, metavar=("LO", "HI"),
                     help="redraw the PCM film thickness [nm] per device, log-uniform")
+    ap.add_argument("--wrange", type=float, nargs=2, default=None, metavar=("LO", "HI"),
+                    help="pixel (heater) width range [um], log-uniform; default gen_array's 5-25 um")
+    ap.add_argument("--gaprange", type=float, nargs=2, default=None, metavar=("LO", "HI"),
+                    help="gap range [um], log-uniform; default gen_array's 1.5-10 um")
     a = ap.parse_args()
+    um = lambda v: tuple(1e-6 * x for x in v) if v else None
     if a.cmd == "test":
         test()
     elif a.cmd == "run":
         run(a.devices, a.workers, out_dir=a.out, umax=a.umax, material=a.material, mech=a.mech, tpcm=a.tpcm,
-            protocol=a.protocol)
+            protocol=a.protocol, w_range=um(a.wrange), gap_range=um(a.gaprange))
     elif a.cmd == "replay":
         replay(a.devices, a.workers, out_dir=a.out, umax=a.umax, material=a.material, mech=a.mech, tpcm=a.tpcm)
     else:
