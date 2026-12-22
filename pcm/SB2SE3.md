@@ -121,4 +121,10 @@ Mechanism split (rerun with one mechanism off; WORLD_CHECK.md, "Mechanism split"
 - Either mechanism alone leaves a 16–22 point gap in X between the best compact rule and state replay. The conclusion therefore does not depend on the rim-growth speed (§4 leaves it untested) or on bulk crystallization alone.
 - The best rule flips with the mechanism. With growth only, overwrite predicts too much crystal on 40 % of steps: a remelted region bordered by old amorphous material has no seed. With bulk only, every rule predicts too little crystal, because old amorphous cells reheated through the nose without melting also crystallize.
 
-Caveat: the array geometries keep the GSST film range of 50–400 nm, whereas published Sb2Se3 devices use 20–60 nm films. Thick films are harder to amorphize fully, which favours partial states; the two thickest devices still never reached one.
+Published operating windows (WORLD_CHECK.md, "Published Sb2Se3 operating windows"): films of 20–60 nm, RESET at 1 µs / 0.4 µs, SET at 50 µs and 0.55–0.95 × onset.
+- On RESET steps that hit partial pixels, the best compact rule scores 0.84 / 0.83 against 1.00 / 1.00 for state replay. When part of the old amorphous region regrows, the best rule drops to ~0.60.
+- SET steps carry no history beyond the cellwise bulk rule (all 0.97).
+- Overall, compact rules miss ~4 % of fired steps here, against ~14 % in the run above.
+- Open: a RESET leaves 32–41 % of the melted volume recrystallized, so full amorphization is not reached within 1.7 × onset. This has not been checked against Fang 2024 or Sun 2025, which report working RESETs at 0.5–1 µs.
+
+Caveat for the runs above: the array geometries keep the GSST film range of 50–400 nm, whereas published Sb2Se3 devices use 20–60 nm films. Thick films are harder to amorphize fully, which favours partial states; the two thickest devices still never reached one.

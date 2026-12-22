@@ -21,6 +21,15 @@ each one step ahead from the true state ('tf') and rolled out on its own state (
 If the scalar model fails where the union model works, history matters but is still a known map
 operation; only where both fail does a learned model have room.
 
+--protocol pub replaces L / S by the Sb2Se3 operating windows of published devices (MATERIALS.md):
+  R  1 us RESET and Q 0.4 us RESET (longer RESET pulses fail on Sb2Se3), aimed as above
+  W  50 us low-power SET (Fang 2024's SET width), amplitude 0.55-0.95 of the melting onset
+For SET events every compact model uses the cellwise bulk rule X_new = X_old + (1 - X_old) M_am, with
+M_am the isolated pixel's final map after the same pulse from fully amorphous (exact for nucleation-only
+kinetics at an unchanged temperature history); cells the isolated pixel melted take M_am. The scalar
+model applies it to the mean X and reads R from a uniform film. --tpcm LO HI (nm) redraws the film
+thickness per device, log-uniform (published Sb2Se3 devices use 20-30 nm).
+
 Usage:
   OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u world_check.py test
   OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u world_check.py run --devices 24 --workers 12
@@ -46,8 +55,13 @@ from pcm_sim import Device, Pulse
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "results", "world_check")
 N_PIX, STEPS = 8, 8
-TYPES = {"L": 20e-6, "S": 2e-6}
-COOL = {"L": 40e-6, "S": 20e-6}
+PROTOCOLS = {
+    "v1": dict(types={"L": 20e-6, "S": 2e-6}, p=(0.5, 0.5), set=()),
+    "pub": dict(types={"R": 1e-6, "Q": 0.4e-6, "W": 50e-6}, p=(0.3, 0.3, 0.4), set=("W",)),
+}
+SET_RHO = (0.55, 0.95)
+TYPES = {k: w for pr in PROTOCOLS.values() for k, w in pr["types"].items()}
+COOL = {"L": 40e-6, "S": 20e-6, "R": 20e-6, "Q": 20e-6, "W": 60e-6}
 SEED = 20261220
 TOL_X, TOL_R = 0.1, 0.01
 # relative R tolerance: 0.01 is 3.1 % of the median full swing |R_c - R_a| of the GSST test devices (0.323)
@@ -69,10 +83,11 @@ class Iso:
         self.dev1, self.onset, self.seed, self.cache = dev1, onset, seed, {}
         self.T0 = np.full((dev1.nx, dev1.nz), dev1.p.T0)
 
-    def __call__(self, k, r):
-        key = (k, round(float(r), 4))
+    def __call__(self, k, r, start=1.0):
+        key = (k, round(float(r), 4), float(start))
         if key not in self.cache:
-            ev = run_event(self.dev1, [pulse(k, key[1] * self.onset[k])], t_win(k), seed=self.seed)
+            X0 = None if start == 1.0 else [np.full((self.dev1.nxp, self.dev1.nzp), float(start))]
+            ev = run_event(self.dev1, [pulse(k, key[1] * self.onset[k])], t_win(k), X0=X0, seed=self.seed)
             self.cache[key] = (ev["X_final"][0], float(ev["Xf_mean"][0]), float(ev["R_final"][0]),
                                float(ev["R_final_band"][0]), ev["melted"][0].copy())
         return self.cache[key]
@@ -84,8 +99,8 @@ class Iso:
     def thresholds(self, k, thr=(0.95, 0.05), lo=0.7, hi=1.7, tol=0.002):
         out = []
         for t in thr:
-            a = max([r for (kk, r), v in self.cache.items() if kk == k and v[1] > t], default=lo)
-            b = min([r for (kk, r), v in self.cache.items() if kk == k and v[1] <= t], default=hi)
+            a = max([r for (kk, r, s0), v in self.cache.items() if kk == k and s0 == 1.0 and v[1] > t], default=lo)
+            b = min([r for (kk, r, s0), v in self.cache.items() if kk == k and s0 == 1.0 and v[1] <= t], default=hi)
             while b - a > tol:
                 m = round(0.5 * (a + b), 4)
                 if self(k, m)[1] <= t:
@@ -96,7 +111,7 @@ class Iso:
         return out
 
 
-def run_device(chain, dd, steps=STEPS, out_dir=OUT):
+def run_device(chain, dd, steps=STEPS, out_dir=OUT, protocol="v1"):
     t0 = time.time()
     rng = np.random.default_rng(SEED + chain)
     dd = dict(dd, W=GA._logu(rng, *GA.W_RANGE))
@@ -105,12 +120,14 @@ def run_device(chain, dd, steps=STEPS, out_dir=OUT):
     dev = ArrayDevice(prm, N_PIX, gap)
     dev1 = ArrayDevice(G.any_device_params(dd), 1, gap)
     assert (dev1.nxp, dev1.nzp) == (dev.nxp, dev.nzp)
-    on = G.Onset(Device(G.any_device_params(dd)))
-    onset = {k: on(w) for k, w in TYPES.items()}
-    S = {k: response_matrix(dev, w, 0.3 * onset[k], CL.T_ON, CL.RISE) for k, w in TYPES.items()}
-    S1 = {k: float(response_matrix(dev1, w, 0.3 * onset[k], CL.T_ON, CL.RISE)[0, 0]) for k, w in TYPES.items()}
+    pr = PROTOCOLS[protocol]
+    kinds, cum = list(pr["types"]), np.cumsum(pr["p"])
+    on = G.Onset(Device(G.any_device_params(dd)), t_max=max(40e-6, max(pr["types"].values())))
+    onset = {k: on(w) for k, w in pr["types"].items()}
+    S = {k: response_matrix(dev, w, 0.3 * onset[k], CL.T_ON, CL.RISE) for k, w in pr["types"].items()}
+    S1 = {k: float(response_matrix(dev1, w, 0.3 * onset[k], CL.T_ON, CL.RISE)[0, 0]) for k, w in pr["types"].items()}
     iso = Iso(dev1, onset, seed=SEED + 7 * chain)
-    thr = {k: iso.thresholds(k) for k in TYPES}
+    thr = {k: iso.thresholds(k) for k in kinds if k not in pr["set"]}
     w = dev.dx_p[:, None] * dev.dz_p[None, :]
     w = w / w.sum()
 
@@ -137,13 +154,16 @@ def run_device(chain, dd, steps=STEPS, out_dir=OUT):
     rec["iso_melt_nat"] = np.zeros(nat, dtype=bool)
     wall = np.zeros(steps)
     for e in range(steps):
-        k = "L" if rng.random() < 0.5 else "S"
+        k = kinds[int(np.searchsorted(cum, rng.random(), side="right"))]     # v1: "L" if u < 0.5 else "S"
         fired = rng.random(N_PIX) < rng.uniform(0.2, 0.8)
         if not fired.any():
             fired[rng.integers(N_PIX)] = True
-        r95, r05 = thr[k]
-        rho = np.where(rng.random(N_PIX) < 0.7, rng.uniform(r95 - 0.02, r05 + 0.02, N_PIX),
-                       rng.uniform(0.85, 1.35, N_PIX))
+        if k in pr["set"]:
+            rho = rng.uniform(*SET_RHO, N_PIX)
+        else:
+            r95, r05 = thr[k]
+            rho = np.where(rng.random(N_PIX) < 0.7, rng.uniform(r95 - 0.02, r05 + 0.02, N_PIX),
+                           rng.uniform(0.85, 1.35, N_PIX))
         F = np.where(fired)[0]
         P = np.zeros(N_PIX)
         P[F] = np.clip(np.linalg.solve(S[k][np.ix_(F, F)], rho[F] * onset[k] * S1[k]), 0.3 * onset[k],
@@ -165,6 +185,23 @@ def run_device(chain, dd, steps=STEPS, out_dir=OUT):
             if not fired[i]:          # compact models: unfired pixels keep their state
                 for m in ("sc", "un", "ov"):
                     rec[f"{m}_tf_X"][e, i], rec[f"{m}_tf_R"][e, i] = X0m[i], R[i]
+                continue
+            if k in pr["set"]:        # bulk rule from the isolated pixel's response from amorphous
+                M, xa, Ra, _, Mm = iso(k, r_eff[i], start=0.0)
+                rec["iso_X"][e, i], rec["iso_R"][e, i] = xa, Ra
+                rec["iso_nat"][e, i], rec["iso_melt_nat"][e, i] = M, Mm
+                Mn = np.where(Mm, M, X[i] + (1 - X[i]) * M)
+                xn, Rn = (Mn * w).sum(), iso.readout(Mn)[0]
+                for m in ("un", "ov"):
+                    rec[f"{m}_tf_X"][e, i], rec[f"{m}_tf_R"][e, i] = xn, Rn
+                xs = X0m[i] + (1 - X0m[i]) * xa
+                rec["sc_tf_X"][e, i], rec["sc_tf_R"][e, i] = xs, iso.readout(np.full_like(M, xs))[0]
+                sc_X[i] = sc_X[i] + (1 - sc_X[i]) * xa
+                sc_R[i] = iso.readout(np.full_like(M, sc_X[i]))[0]
+                un_X[i] = np.where(Mm, M, un_X[i] + (1 - un_X[i]) * M)
+                un_R[i] = iso.readout(un_X[i])[0]
+                ov_X[i] = np.where(Mm, M, ov_X[i] + (1 - ov_X[i]) * M)
+                ov_R[i] = iso.readout(ov_X[i])[0]
                 continue
             M, xi, Ri, _, Mm = iso(k, r_eff[i])
             rec["iso_X"][e, i], rec["iso_R"][e, i] = xi, Ri
@@ -196,17 +233,21 @@ def run_device(chain, dd, steps=STEPS, out_dir=OUT):
                iso_runs=len(iso.cache), total=time.time() - t0)
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
-        np.savez(os.path.join(out_dir, f"dev_{chain}.npz"), S_L=S["L"], S_S=S["S"], S1=[S1["L"], S1["S"]],
-                 onset=[onset["L"], onset["S"]], thr=[thr["L"], thr["S"]], gap=gap, W=dd["W"], wall=wall, R_swing=R_swing,
+        np.savez(os.path.join(out_dir, f"dev_{chain}.npz"), **{f"S_{k}": S[k] for k in kinds},
+                 S1=[S1[k] for k in kinds], onset=[onset[k] for k in kinds],
+                 thr=[thr.get(k, [np.nan, np.nan]) for k in kinds], types=np.array(kinds),
+                 type_w=[pr["types"][k] for k in kinds], set_types=np.array(pr["set"], dtype="<U1"),
+                 protocol=protocol, t_pcm=dd["t_pcm"], gap=gap, W=dd["W"], wall=wall, R_swing=R_swing,
                  material="sb2se3" if dd.get("sb2se3") else "gsst", **rec)
     return res
 
 
-def _devices(split, n, umax=None, material="gsst", mech="both"):
+def _devices(split, n, umax=None, material="gsst", mech="both", tpcm=None):
     """Test devices; umax=(lo, hi) replaces each device's rim-growth speed u_max by a log-uniform draw
     from its own generator, so the event sequence keeps the same random stream. mech switches one
     crystallization path off: 'growth' keeps only interface growth (nucleation rate x 0), 'bulk' keeps
-    only bulk crystallization of amorphous cells (u_max = 0)."""
+    only bulk crystallization of amorphous cells (u_max = 0). tpcm=(lo, hi) in nm redraws the film thickness,
+    log-uniform, from its own generator."""
     names, devs = GA.split_devices(split, n)
     if umax:
         devs = [(c, dict(dd, u_max=float(np.exp(np.random.default_rng([SEED, c, 31]).uniform(
@@ -214,6 +255,9 @@ def _devices(split, n, umax=None, material="gsst", mech="both"):
     if material == "sb2se3":       # same geometry, Sb2Se3 material drawn per device
         devs = [(c, dict(dd, **G.sample_sb2se3_material(np.random.default_rng([SEED, c, 47])), sb2se3=1.0))
                 for c, dd in devs]
+    if tpcm:
+        devs = [(c, dict(dd, t_pcm=1e-9 * float(np.exp(np.random.default_rng([SEED, c, 53]).uniform(
+            np.log(tpcm[0]), np.log(tpcm[1])))))) for c, dd in devs]
     if mech == "growth":
         devs = [(c, dict(dd, nuc_scale=0.0)) for c, dd in devs]
     elif mech == "bulk":
@@ -221,14 +265,14 @@ def _devices(split, n, umax=None, material="gsst", mech="both"):
     return names, devs
 
 
-def run(n, workers, split="test", out_dir=OUT, umax=None, material="gsst", mech="both"):
-    names, devs = _devices(split, n, umax, material, mech)
+def run(n, workers, split="test", out_dir=OUT, umax=None, material="gsst", mech="both", tpcm=None, protocol="v1"):
+    names, devs = _devices(split, n, umax, material, mech, tpcm)
     os.makedirs(out_dir, exist_ok=True)
     todo = [(c, dd) for c, dd in devs if not os.path.exists(os.path.join(out_dir, f"dev_{c}.npz"))]
     print(f"{len(devs)} devices, {len(todo)} to run, {STEPS} events x {N_PIX} pixels, no erase", flush=True)
     t0 = time.time()
     with ProcessPoolExecutor(workers) as ex:
-        futs = [ex.submit(run_device, c, dd, STEPS, out_dir) for c, dd in todo]
+        futs = [ex.submit(run_device, c, dd, STEPS, out_dir, protocol) for c, dd in todo]
         for j, f in enumerate(as_completed(futs), 1):
             r = f.result()
             el = time.time() - t0
@@ -241,8 +285,11 @@ def _replay_job(args):
     chain, dd, path = args
     z = np.load(path)
     dd = dict(dd, W=float(z["W"]))
+    if "t_pcm" in z.files:
+        dd["t_pcm"] = float(z["t_pcm"])
     dev1 = ArrayDevice(G.any_device_params(dd), 1, float(z["gap"]))
-    onset = dict(L=float(z["onset"][0]), S=float(z["onset"][1]))
+    kinds = [str(t) for t in z["types"]] if "types" in z.files else ["L", "S"]
+    onset = {k: float(v) for k, v in zip(kinds, z["onset"])}
     steps = len(z["type"])
     X_rp, R_rp = np.full((steps, N_PIX), np.nan), np.full((steps, N_PIX), np.nan)
     ones = np.ones(z["X_nat"].shape[2:])
@@ -257,8 +304,8 @@ def _replay_job(args):
     return chain
 
 
-def replay(n, workers, split="test", out_dir=OUT, umax=None, material="gsst", mech="both"):
-    names, devs = _devices(split, n, umax, material, mech)
+def replay(n, workers, split="test", out_dir=OUT, umax=None, material="gsst", mech="both", tpcm=None):
+    names, devs = _devices(split, n, umax, material, mech, tpcm)
     jobs = [(c, dd, os.path.join(out_dir, f"dev_{c}.npz")) for c, dd in devs
             if os.path.exists(os.path.join(out_dir, f"dev_{c}.npz"))
             and not os.path.exists(os.path.join(out_dir, f"dev_{c}_replay.npz"))]
@@ -316,13 +363,19 @@ def analyze(out_dir=OUT):
     fired = cat["fired"].astype(bool)
     partial = cat["X0"] < 0.95
     up = cat["Xf"] > cat["X0"] + 0.02
+    z0 = Z[0]
+    kinds = [str(t) for t in z0["types"]] if "types" in z0.files else ["L", "S"]
+    widths = [float(v) for v in z0["type_w"]] if "type_w" in z0.files else [20e-6, 2e-6]
+    set_k = [str(t) for t in z0["set_types"]] if "set_types" in z0.files else []
     groups = {"fired, fresh (X0 >= 0.95)": fired & ~partial,
-              "fired, partial (X0 < 0.95)": fired & partial,
-              "  partial, 20 us pulse": fired & partial & (typ == "L"),
-              "  partial, 2 us pulse": fired & partial & (typ == "S"),
-              "  partial, last change by other type": fired & partial & (ps == 2),
-              "  partial, X went up (regrowth)": fired & partial & up,
-              "not fired": ~fired}
+              "fired, partial (X0 < 0.95)": fired & partial}
+    for k, wd in zip(kinds, widths):
+        groups[f"  partial, {wd * 1e6:g} us {'SET' if k in set_k else 'pulse'}"] = fired & partial & (typ == k)
+    if set_k:
+        groups["  partial, RESET pulses"] = fired & partial & ~np.isin(typ, set_k)
+    groups.update({"  partial, last change by other type": fired & partial & (ps == 2),
+                   "  partial, X went up (regrowth)": fired & partial & up,
+                   "not fired": ~fired})
     cols = [("ps", "tf")] + [(m, mode) for m in models for mode in ("tf", "ro")] + ([("st", "tf")] if has_rp else [])
     names = dict(ps="persist", sc="scalar", un="union", ov="overwrite", st="state")
     out = {"devices": len(Z), "pixel_steps": int(fired.size)}
@@ -372,12 +425,17 @@ if __name__ == "__main__":
                     help="sb2se3: same geometries, Sb2Se3 material drawn per device")
     ap.add_argument("--mech", choices=["both", "growth", "bulk"], default="both",
                     help="keep one crystallization path: growth (no nucleation) or bulk (no interface growth)")
+    ap.add_argument("--protocol", choices=list(PROTOCOLS), default="v1",
+                    help="pub: Sb2Se3 published windows (1 / 0.4 us RESET, 50 us low-power SET)")
+    ap.add_argument("--tpcm", type=float, nargs=2, default=None, metavar=("LO", "HI"),
+                    help="redraw the PCM film thickness [nm] per device, log-uniform")
     a = ap.parse_args()
     if a.cmd == "test":
         test()
     elif a.cmd == "run":
-        run(a.devices, a.workers, out_dir=a.out, umax=a.umax, material=a.material, mech=a.mech)
+        run(a.devices, a.workers, out_dir=a.out, umax=a.umax, material=a.material, mech=a.mech, tpcm=a.tpcm,
+            protocol=a.protocol)
     elif a.cmd == "replay":
-        replay(a.devices, a.workers, out_dir=a.out, umax=a.umax, material=a.material, mech=a.mech)
+        replay(a.devices, a.workers, out_dir=a.out, umax=a.umax, material=a.material, mech=a.mech, tpcm=a.tpcm)
     else:
         analyze(a.out)

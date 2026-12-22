@@ -177,11 +177,11 @@ def make_device(rng):
 class Onset:
     """Melting-onset estimate for rectangular pulses, from the linear step response of the device."""
 
-    def __init__(self, dev):
+    def __init__(self, dev, t_max=40e-6):
         p = dev.p
         self.p = p
         P_probe = 0.02 * 1.5e5 * (p.w_heater / 200e-6) + 1e2
-        r = dev.simulate(Pulse.trapezoid(0.0, 1e-9, 40e-6, 1e-9, P_probe), 40e-6, dt_max=100e-9)
+        r = dev.simulate(Pulse.trapezoid(0.0, 1e-9, t_max, 1e-9, P_probe), t_max, dt_max=100e-9)
         rho = 1 + p.tcr * (r["T_heater"] - p.T0)
         P_eff = P_probe * rho * (1 + p.r_series) ** 2 / (rho + p.r_series) ** 2
         self.t = r["t"]

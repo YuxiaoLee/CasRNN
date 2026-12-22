@@ -230,6 +230,64 @@ python world_check.py analyze --out results/world_check_sb2se3
 OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u world_check.py run --material sb2se3 --mech growth --out results/world_check_sb2se3_growth --workers 14
 ```
 
+### Published Sb2Se3 operating windows (2026-12-21)
+The runs above keep two GSST settings that lie outside published Sb2Se3 devices:
+- films of 50–400 nm, against 20–30 nm in electrically switched Sb2Se3 devices;
+- 20 µs pulses, against RESET at 0.4–1 µs (longer RESET pulses fail) and SET at 5–250 µs at low power (MATERIALS.md).
+
+`--protocol pub --tpcm 20 60` reruns the same 24 geometries and Sb2Se3 draws with:
+- film thickness log-uniform in 20–60 nm per device;
+- event types R (1 µs RESET, 30 %) and Q (0.4 µs RESET, 30 %), aimed as before;
+- W (50 µs SET, 40 %) at 0.55–0.95 of the melting onset; 50 µs is Fang 2024's SET width.
+
+The compact models get a SET rule: X_new = X_old + (1 − X_old) M_am cell by cell, where M_am is the isolated pixel's map after the same pulse from fully amorphous. `G.Onset` gained a `t_max` argument so the onset covers 50 µs (default unchanged).
+
+Checks before the run:
+- The old protocol reproduces the stored Sb2Se3 result exactly on chain 9 (first event; drive, X, R and all compact predictions differ by 0).
+- On four devices, the 50 µs SET from amorphous gives X 0.22–0.57 at 0.55 × onset and ~1 from 0.65–0.75 × onset, and never melts.
+- The SET/RESET power ratio is ~0.13–0.19; Sun 2025 gives (4.5 V / 12.5 V)² ≈ 0.13.
+
+Results: 24 devices, 795 fired pixel-steps, 304 of them on partial pixels (38 %, against 55 % in the original Sb2Se3 run). X ±0.1 / R ±0.01, one step from the truth:
+
+| partial steps | n | scalar | union | overwrite | state replay |
+|---|---|---|---|---|---|
+| RESET | 181 | **0.84 / 0.83** | 0.84 / 0.82 | 0.77 / 0.77 | 1.00 / 1.00 |
+| RESET, X went up | 69 | 0.61 / 0.61 | 0.59 / 0.58 | 0.59 / 0.64 | 1.00 / 1.00 |
+| RESET, X went down | 76 | 0.97 / 0.96 | 1.00 / 0.97 | 0.91 / 0.88 | 1.00 / 1.00 |
+| SET | 123 | 0.97 / 0.95 | 0.97 / 0.95 | 0.97 / 0.95 | 0.97 / 0.96 |
+| all | 304 | 0.89 / 0.88 | 0.89 / 0.88 | 0.85 / 0.85 | 0.99 / 0.98 |
+
+Rollouts barely degrade: scalar reaches 0.81 / 0.80 on RESET steps and 0.88 / 0.86 on all partial steps.
+
+RESET on partial pixels, by film thickness (best compact rule vs state replay):
+
+| film | devices | steps | best rule | state | X-up steps: best rule |
+|---|---|---|---|---|---|
+| 20–30 nm | 8 | 59 | 0.88 / 0.92 | 1.00 / 1.00 | 0.71 / 0.79 (24 steps) |
+| 30–45 nm | 11 | 77 | 0.82 / 0.81 | 1.00 / 1.00 | 0.57 / 0.57 (30) |
+| 45–60 nm | 5 | 45 | 0.84 / 0.78 | 1.00 / 1.00 | 0.73 / 0.67 (15) |
+
+In the 20–30 nm bin, four of the eight devices reach a partial state on at most two steps; the 59 steps come mostly from the other four.
+
+**Findings.**
+- **The gap survives in the published windows, but it is narrower.** History matters when a RESET lands on a partially amorphous pixel and part of the old amorphous region regrows; this happens on 38 % of those steps. There the best compact rule is right on ~60 % of steps and state replay on 100 %. When the RESET only adds amorphous area (42 %), union is right on all of them.
+- **SET pulses carry no history beyond the cellwise bulk rule.** All rules match state replay (0.97).
+- **Overall, compact rules miss ~4 % of fired steps** (16 % of the 181 RESET steps on partial pixels). In the original Sb2Se3 run they miss ~14 % (25 % of 424).
+- **State replay is exact here** (1.00 / 1.00 on RESET steps). In thin films, a single-pixel simulation started from the true map, with neighbours entering only through the linear effective drive, gives the full row result. The useful job for a learned model in this regime is therefore to reproduce that map-level simulation at lower cost. On accuracy, compact rules already get 89 % of partial steps right.
+- **RESET leaves regrown crystal.** 1 µs never reaches X ≤ 0.05 within 1.7 × onset (24 of 24 devices), and 0.4 µs only in 4 of 24.
+  - On fresh pixels that melt, the whole film usually melts (median unmelted share 0). The residue is crystal that regrew during the quench: a median 41 % of the melted volume at 1 µs and 32 % at 0.4 µs.
+  - The Ríos 2022 geometry gave 0.07–0.11 at 1.1 × onset; wide pixels probably cool more slowly than a 0.5 µm rib (not checked).
+  - Fang 2024 and Sun 2025 report working RESETs at 0.5–1 µs on doped-Si platforms. Whether those leave a ~30 % residue has not been checked against their data. This is the largest open validation point for this regime.
+- **Reflectance.** The median swing is 0.104 (0.002–0.275); 18 of 24 devices have a swing ≥ 0.05. The swing depends on the cap as much as on the film thickness.
+
+**Cost.** The run took 0.67 h with 14 workers and the replay 4.3 min with 16. The median array event is 34 s, against 97 s for the original Sb2Se3 run.
+
+```bash
+OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u world_check.py run --material sb2se3 --protocol pub --tpcm 20 60 --out results/world_check_sb2se3_pub --workers 14
+OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u world_check.py replay --material sb2se3 --tpcm 20 60 --out results/world_check_sb2se3_pub --workers 16
+taskset -c 0-7,12-31 python world_check.py analyze --out results/world_check_sb2se3_pub
+```
+
 ## Running
 ```bash
 OMP_NUM_THREADS=1 taskset -c 0-7,12-31 python -u world_check.py run --devices 24 --workers 12     # ~38 min
