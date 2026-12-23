@@ -147,7 +147,9 @@ observed window in two ways and scores both as the FD-PINN is scored: the FD-PIN
 sees the CNN's spectrum (32 leading principal components; it starts as the FD-PINN, with the geometry
 weights at zero), and a Gaussian update of the CNN's spectrum with the window through the exact operator.
 Every output stores the arguments it was made with and is reused only with the same ones; `--train_seed`
-varies the training randomness while the split stays the baselines'.
+varies the training randomness while the split stays the baselines'. `--operator excitation` or `dft`
+replaces the generator's operator with one built from the data (`model/operators.py`), for data that has
+no generator; `run_geo_operator.sbatch` and `compare_operators.py` measure what that costs.
 
 ```bash
 python freeform_train/GeoCNN/train.py    # three cross-fitted CNNs on the 20 fs file (training seed 42)

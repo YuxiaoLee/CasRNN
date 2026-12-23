@@ -50,14 +50,14 @@ import torch
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, ROOT)
-from model.FD_PINN import build_operator_numpy  # noqa: E402
 from model.GeoCNN import (SCALE, GeoCNN, array_hash, frame_factor, predict, random_symmetry,  # noqa: E402
                           real_matrix, spectra_from_traces, to_complex, to_real, valid_bins)
+from model.operators import KINDS, build_operator  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # arguments that change what a fold or the predictions file holds: stored in every output, checked on reuse
-META_KEYS = ("frame_fs", "seed", "val_frac", "max_train", "folds", "cnn_stop", "width", "blocks", "hidden",
+META_KEYS = ("operator", "band_rel", "frame_fs", "seed", "val_frac", "max_train", "folds", "cnn_stop", "width", "blocks", "hidden",
              "dropout", "aug", "epochs", "batch_size", "lr", "weight_decay", "no_tta", "max_time", "taper_ratio")
 
 
@@ -76,6 +76,11 @@ def build_parser():
     ap.add_argument("--mat", default=os.path.join(ROOT, "dataset", "freeform_data_deembed20fs.mat"))
     ap.add_argument("--frame_fs", type=float, default=20.0,
                     help="predict S(f) exp(+i 2 pi f tau0) with this port delay tau0 removed, fs")
+    ap.add_argument("--operator", choices=KINDS, default="generator",
+                    help="spectrum-to-trace operator: the generator's (exact), or built from the data "
+                         "(model/operators.py: excitation or dft)")
+    ap.add_argument("--band_rel", type=float, default=1e-6,
+                    help="estimated operators: keep the bins where the traces' mean power is above this x its peak")
     ap.add_argument("--tg_start", type=int, default=400, help="start of the fixed R^2 target")
     ap.add_argument("--tg_end", type=int, default=1200, help="end of the fixed R^2 target")
     ap.add_argument("--train_seed", type=int, default=None,
@@ -175,9 +180,20 @@ def meta_of(args, data, valid, ts, vi, ti, stop, pool, fo):
     return meta
 
 
+# keys added after the first outputs were made, with the value those outputs implicitly had
+LEGACY = dict(operator="generator", band_rel=1e-6)
+
+
+def legacy_equal(k, saved, current):
+    """An output made before key k existed counts as made with k's original value."""
+    return k not in saved and (current.get(k) == LEGACY.get(k, object()) or
+                               (k == "band_hash" and current.get("operator") == "generator"))
+
+
 def check_meta(saved, current, what):
     """Stop if an output was made with other arguments or structures than the current run's."""
-    diff = {k: (saved.get(k), current.get(k)) for k in sorted(set(saved) | set(current)) if saved.get(k) != current.get(k)}
+    diff = {k: (saved.get(k), current.get(k)) for k in sorted(set(saved) | set(current))
+            if saved.get(k) != current.get(k) and not legacy_equal(k, saved, current)}
     if diff:
         raise RuntimeError(f"{what} was made with other arguments (saved, now): {diff}. Delete it, or pass --rerun "
                            "to make it again.")
@@ -253,7 +269,8 @@ def run(args, data):
         raise ValueError("--folds must be at least 2: the fusions need spectra from CNNs that never saw the structure")
     if args.cnn_stop < 1:
         raise ValueError("--cnn_stop must be at least 1: the CNNs stop early on those structures")
-    tag = args.tag or f"{os.path.splitext(os.path.basename(args.mat))[0]}_geo_cnn_s{ts}"
+    op_tag = "" if args.operator == "generator" else f"_{args.operator}"
+    tag = args.tag or f"{os.path.splitext(os.path.basename(args.mat))[0]}_geo_cnn{op_tag}_s{ts}"
     for sub in ("results", "logs", "checkpoints", "predictions"):
         os.makedirs(os.path.join(args.out_dir, sub), exist_ok=True)
     log_f = open(os.path.join(args.out_dir, "logs", f"{tag}.txt"), "a")
@@ -266,9 +283,8 @@ def run(args, data):
     tr, te, deembed = data["tr"], data["te"], data["deembed"]
     n_pts = te.shape[-1]
     dt = float(data["t"][1] - data["t"][0])
-    A, f_bins, t_op = build_operator_numpy(args.input_file, n_points=n_pts, max_time=args.max_time,
-                                           taper_ratio=args.taper_ratio)
-    assert np.allclose(t_op, data["t"]), "the pulse grid differs from the dataset's time axis"
+    A, f_bins, band_k = build_operator(args.operator, data["t"], args.input_file, traces=tr, band_rel=args.band_rel,
+                                       max_time=args.max_time, taper_ratio=args.taper_ratio)
     valid = valid_bins(A)
     M = real_matrix(A, valid=valid)
     F, C = len(f_bins), tr.shape[1]
@@ -285,8 +301,8 @@ def run(args, data):
     log(f"[data] {args.mat}: train {tr.shape}  test {te.shape}  images {data['img_tr'].shape[1:]}  "
         f"de-embedded by {deembed:g} fs; spectra on {int(valid.sum())} of {F} bins "
         f"({f_bins[valid].min():.1f}-{f_bins[valid].max():.1f} THz) reproduce the traces to "
-        f"{max(err_tr, err_te):.1e} (worst relative error); model frame: de-embedded by {args.frame_fs:g} fs; "
-        f"device {device}")
+        f"{max(err_tr, err_te):.1e} (worst relative error); operator: {args.operator}; model frame: de-embedded by "
+        f"{args.frame_fs:g} fs; device {device}")
 
     # roles: validation (never seen by the CNNs), early-stopping slice, folds of the rest, one CNN drawn per structure
     vi, ti = split(len(tr), args.val_frac, args.seed)
@@ -298,6 +314,7 @@ def run(args, data):
     draw = np.random.default_rng(ts + 5)
     pick = dict(stop=draw.integers(0, K, len(stop)), val=draw.integers(0, K, len(vi)), test=draw.integers(0, K, len(te)))
     meta = meta_of(args, data, valid, ts, vi, ti, stop, pool, fo)
+    meta["band_hash"] = array_hash(band_k)
     todo = list(range(K)) if args.fold == "all" else sorted({int(k) for k in args.fold.split(",")})
     tgt = lambda S: torch.as_tensor(np.stack([S.real, S.imag], -1), dtype=torch.float32)
     mask = torch.as_tensor(valid, device=device)
@@ -398,7 +415,8 @@ def run(args, data):
              frame_fs=args.frame_fs, folds=K, train_seed=ts, res_bias=res_bias, res_cov=res_cov,
              pop_mean=s_fit.mean(0), pop_cov=np.cov(s_fit, rowvar=False),
              img_test_hash=array_hash(data["img_te"]), img_val_hash=array_hash(data["img_tr"][vi]),
-             mat=os.path.basename(args.mat), deembed_fs=deembed, tag=tag, meta=json.dumps(meta))
+             mat=os.path.basename(args.mat), deembed_fs=deembed, tag=tag, operator=args.operator, band_k=band_k,
+             meta=json.dumps(meta))
     res = dict(tag=tag, mat=os.path.basename(args.mat), deembed_fs=deembed, frame_fs=args.frame_fs, train_seed=ts,
                target=[T0, T], target_fs=[T0 * dt, T * dt], n_fit=len(ti), n_cnn_pool=len(pool), n_cnn_stop=len(stop),
                n_val=len(vi), n_test=len(te), folds=folds_info, args=vars(args), meta=meta,
@@ -409,15 +427,18 @@ def run(args, data):
     with open(os.path.join(args.out_dir, "results", f"{tag}.json"), "w") as f:
         json.dump(res, f, indent=2)
     band = spectral.flat_band_thz
-    log(f"[cnn] S(f) NMSE over the valid bins, each structure predicted by a CNN that never trained on it: fitting "
+    basis = "" if args.operator == "generator" else f" ({args.operator} operator's basis)"
+    log(f"[cnn] S(f) NMSE over the valid bins{basis}, each structure predicted by a CNN that never trained on it: fitting "
         f"{fit_nmse:.4f}; validation {val_single:.4f} with one CNN each (the fusions' input), {val_mean:.4f} with the "
         f"mean of the {K}" + (" (symmetric views)" if tta else ""))
+    direct = "" if args.operator == "dft" else (
+        f" (directly on the bins: {test_single['s_nmse_flat']:.4f}; per channel xx/xy/yy "
+        + " / ".join(f"{v:.4f}" for v in test_single["s_nmse_flat_per_channel"]) + ")")
     log(f"[test] no simulation, one CNN per structure: S(f) NMSE over {band[0]:.0f}-{band[1]:.0f} THz "
-        f"{test_single['s_nmse_flat']:.4f} (through the operator trace: {test_single['s_nmse_model']:.4f}); per channel "
-        "xx/xy/yy " + " / ".join(f"{v:.4f}" for v in test_single["s_nmse_flat_per_channel"]))
+        f"{test_single['s_nmse_model']:.4f}, through the operator trace{direct}")
     log(f"[test] no simulation, one CNN per structure: target y[{T0}:{T}] R2 {test_single['target']['r2']:.4f}  "
         "block NMSE " + " ".join(f"{b:.3f}" for b in test_single["target"]["block_nmse"]))
-    log(f"[test] for reference, the mean of the {K} CNNs: S(f) NMSE {test_mean['s_nmse_flat']:.4f}, "
+    log(f"[test] for reference, the mean of the {K} CNNs: S(f) NMSE {test_mean['s_nmse_model']:.4f}, "
         f"target R2 {test_mean['target']['r2']:.4f}")
     log(f"[saved] results/{tag}.json  logs/{tag}.txt  checkpoints/{tag}_fold*.pt  predictions/{tag}.npz")
     log_f.close()

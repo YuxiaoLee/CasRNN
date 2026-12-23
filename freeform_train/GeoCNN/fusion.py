@@ -36,12 +36,13 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, ROOT)
 from model.FD_PINN import ForwardOperator, prefix_whitening, ridge_init  # noqa: E402
 from model.GeoCNN import GeoFDPINN, to_real  # noqa: E402
+from model.operators import KINDS, MatrixOperator, build_operator  # noqa: E402
 
 # arguments a run's results depend on: stored with them (`key`) and compared before they are reused
 KEY_ARGS = ("prefix", "tg_start", "tg_end", "seed", "val_frac", "max_train", "epochs", "batch_size", "lr",
             "weight_decay", "hidden", "depth", "dropout", "tau_init", "fix_tau", "prefix_lambda", "whiten_cut",
             "mlp_cut", "head_gain", "no_whiten", "no_skip", "no_ridge_init", "skip_lr", "max_time", "taper_ratio",
-            "deembed_fs", "geo_pcs", "no_geo")
+            "deembed_fs", "geo_pcs", "no_geo", "operator", "band_rel")
 
 
 def _load(path, name):
@@ -67,12 +68,24 @@ def build_parser():
                          "comes from --seed")
     ap.add_argument("--no_geo", action="store_true",
                     help="no geometry input: exactly the FD-PINN without poles, for seed-matched comparisons")
+    ap.add_argument("--operator", choices=KINDS, default="generator",
+                    help="spectrum-to-trace operator: the generator's (exact), or built from the data "
+                         "(model/operators.py), with the bins train.py found (from --pred)")
+    ap.add_argument("--band_rel", type=float, default=1e-6, help="as train.py's; recorded, the bins come from --pred")
     return ap
 
 
 def pred_identity(P):
-    """A short fingerprint of a predictions file, from the arguments and structures it was made with."""
-    return hashlib.sha1(str(P["meta"]).encode()).hexdigest()[:16] if "meta" in P else None
+    """A short fingerprint of a predictions file, from the arguments and structures it was made with. With
+    the generator's operator, the keys added with the operator option are left out, so a file keeps the
+    fingerprint it had before that option existed."""
+    if "meta" not in P:
+        return None
+    meta = json.loads(str(P["meta"]))
+    if meta.get("operator", "generator") == "generator":
+        for k in ("operator", "band_rel", "band_hash"):
+            meta.pop(k, None)
+    return hashlib.sha1(json.dumps(meta).encode()).hexdigest()[:16]
 
 
 def run_key(args, pred_id):
@@ -107,7 +120,8 @@ def geo_features(pred, n_pcs=32):
         explained = float(ev[:n_pcs].sum() / ev.sum())
         g_tr, g_te = g_tr @ W, g_te @ W
     return dict(G_tr=g_tr.astype(np.float32), G_te=g_te.astype(np.float32), explained=explained,
-                fit_idx=np.asarray(P["fit_idx"]), val_idx=np.asarray(P["val_idx"]), pred_id=pred_identity(P))
+                fit_idx=np.asarray(P["fit_idx"]), val_idx=np.asarray(P["val_idx"]), pred_id=pred_identity(P),
+                band_k=np.asarray(P["band_k"]) if "band_k" in P else None)
 
 
 @torch.no_grad()
@@ -144,7 +158,9 @@ def run(args, data, geo, spectral=None):
     P, T0, T = args.prefix, args.tg_start, args.tg_end
     if not 0 < P <= T0 < T <= data["tr"].shape[-1]:
         raise ValueError(f"need 0 < prefix ({P}) <= tg_start ({T0}) < tg_end ({T}) <= {data['tr'].shape[-1]}")
-    tag = args.tag or f"{os.path.splitext(os.path.basename(args.mat))[0]}_p{P}_{'nogeo' if args.no_geo else 'geo'}_s{ts}"
+    op_tag = "" if args.operator == "generator" else f"_{args.operator}"
+    tag = args.tag or (f"{os.path.splitext(os.path.basename(args.mat))[0]}_p{P}_{'nogeo' if args.no_geo else 'geo'}"
+                       f"{op_tag}_s{ts}")
     for sub in ("results", "logs"):
         os.makedirs(os.path.join(args.out_dir, sub), exist_ok=True)
     log_f = open(os.path.join(args.out_dir, "logs", f"{tag}.txt"), "w")
@@ -188,14 +204,22 @@ def run(args, data, geo, spectral=None):
             f"({os.path.basename(str(args.pred))}, one CNN that never trained on the structure"
             + (f"; leading principal components, {100 * explained:.1f}% of its variance)" if explained < 1 else ")"))
 
-    op = ForwardOperator(args.input_file, n_points=te.shape[-1], max_time=args.max_time, taper_ratio=args.taper_ratio)
+    if args.operator == "generator":
+        op = ForwardOperator(args.input_file, n_points=te.shape[-1], max_time=args.max_time,
+                             taper_ratio=args.taper_ratio)
+    else:
+        band_k = None if geo is None else geo.get("band_k")
+        if band_k is None:
+            raise ValueError("an estimated operator takes its bins from train.py's predictions file: pass --pred")
+        A, f_bins, _ = build_operator(args.operator, data["t"], args.input_file, band_k=band_k)
+        op = MatrixOperator(A, f_bins, float(data["t"][1] - data["t"][0]))
     model = GeoFDPINN(op, G_tr.shape[1], prefix_len=P, hidden=args.hidden, depth=args.depth, dropout=args.dropout,
                       tau_init=args.tau_init, learn_tau=not args.fix_tau, deembed_fs=deembed,
                       in_scale=float(Xtr[:, :, :P].std()), whiten=whiten, linear_skip=not args.no_skip,
                       mlp_cut=args.mlp_cut, head_gain=args.head_gain).to(device)
     n_params = sum(p.numel() for p in model.parameters())
     w_pre = args.prefix_lambda * float((Xtr[:, :, P:T] ** 2).mean()) / float((Xtr[:, :, :P] ** 2).mean())
-    log(f"[model] FD-PINN {'without geometry' if args.no_geo else '+ geometry'}, free head, hidden={args.hidden} depth={args.depth} params={n_params}  "
+    log(f"[model] FD-PINN {'without geometry' if args.no_geo else '+ geometry'}, free head, operator {args.operator}, hidden={args.hidden} depth={args.depth} params={n_params}  "
         f"loss = MSE[{P}:{T}] + {w_pre:.3g} * MSE[0:{P}]")
 
     init = linear = None
@@ -282,7 +306,8 @@ def run(args, data, geo, spectral=None):
 def main():
     args = build_parser().parse_args()
     data = fd.load_data(args.mat, args.tg_end)
-    run(args, data, None if args.no_geo else geo_features(args.pred, args.geo_pcs))
+    need = not args.no_geo or args.operator != "generator"     # features, or the estimated operator's bins
+    run(args, data, geo_features(args.pred, args.geo_pcs) if need else None)
 
 
 if __name__ == "__main__":
