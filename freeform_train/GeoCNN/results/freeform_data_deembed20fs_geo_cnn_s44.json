@@ -1,0 +1,172 @@
+{
+  "tag": "freeform_data_deembed20fs_geo_cnn_s44",
+  "mat": "freeform_data_deembed20fs.mat",
+  "deembed_fs": 20.0,
+  "frame_fs": 20.0,
+  "train_seed": 44,
+  "target": [
+    400,
+    1200
+  ],
+  "target_fs": [
+    40.00973875609605,
+    120.02921626828814
+  ],
+  "n_fit": 45000,
+  "n_cnn_pool": 42500,
+  "n_cnn_stop": 2500,
+  "n_val": 5000,
+  "n_test": 10000,
+  "folds": [
+    {
+      "fold": 0,
+      "best_epoch": 40,
+      "hold_nmse": 0.09826430512527812,
+      "val_nmse": 0.09779797310168435,
+      "n_hold": 14167,
+      "n_params": 3079948
+    },
+    {
+      "fold": 1,
+      "best_epoch": 39,
+      "hold_nmse": 0.09799227015159499,
+      "val_nmse": 0.09755014618210502,
+      "n_hold": 14167,
+      "n_params": 3079948
+    },
+    {
+      "fold": 2,
+      "best_epoch": 39,
+      "hold_nmse": 0.09749087117652024,
+      "val_nmse": 0.09779015311955991,
+      "n_hold": 14166,
+      "n_params": 3079948
+    }
+  ],
+  "args": {
+    "mat": "dataset/freeform_data_deembed20fs.mat",
+    "frame_fs": 20.0,
+    "tg_start": 400,
+    "tg_end": 1200,
+    "train_seed": 44,
+    "folds": 3,
+    "cnn_stop": 2500,
+    "fold": "all",
+    "rerun": false,
+    "width": 32,
+    "blocks": 2,
+    "hidden": 512,
+    "dropout": 0.1,
+    "aug": "c2",
+    "epochs": 40,
+    "batch_size": 128,
+    "lr": 0.002,
+    "weight_decay": 0.0001,
+    "val_frac": 0.1,
+    "seed": 42,
+    "max_train": 0,
+    "no_tta": false,
+    "threads": 0,
+    "device": "auto",
+    "tag": null,
+    "out_dir": "/projects/Liu_Group/Drew_Mozinski/CasRNN/freeform_train/GeoCNN",
+    "input_file": "/projects/Liu_Group/Drew_Mozinski/CasRNN/dataset/input_fs.txt",
+    "max_time": 200.0,
+    "taper_ratio": 0.2
+  },
+  "meta": {
+    "frame_fs": 20.0,
+    "seed": 42,
+    "val_frac": 0.1,
+    "max_train": 0,
+    "folds": 3,
+    "cnn_stop": 2500,
+    "width": 32,
+    "blocks": 2,
+    "hidden": 512,
+    "dropout": 0.1,
+    "aug": "c2",
+    "epochs": 40,
+    "batch_size": 128,
+    "lr": 0.002,
+    "weight_decay": 0.0001,
+    "no_tta": false,
+    "max_time": 200.0,
+    "taper_ratio": 0.2,
+    "mat": "freeform_data_deembed20fs.mat",
+    "deembed_fs": 20.0,
+    "train_seed": 44,
+    "n_valid_bins": 49,
+    "val_hash": "45733a0e0e4e10a2",
+    "fit_hash": "a6288643da45f2bf",
+    "stop_hash": "3f0cab571197c141",
+    "fold_hash": "a6b3eb5a15021aad"
+  },
+  "fitting": {
+    "s_nmse_valid_bins": 0.09803073258544935
+  },
+  "val": {
+    "single": 0.09772697214743341,
+    "mean": 0.08978596651991103,
+    "tta": true
+  },
+  "test": {
+    "single": {
+      "s_nmse_flat": 0.1293998288026678,
+      "s_nmse_model": 0.12939982880266782,
+      "s_nmse_flat_per_channel": [
+        0.11686694521685968,
+        0.21662949217834662,
+        0.11672336294280095
+      ],
+      "target": {
+        "mse": 0.028416518328692804,
+        "zero_mse": 0.039529261781901574,
+        "r2": 0.2811270171075324,
+        "block_nmse": [
+          0.6710043914184896,
+          0.9737591884589686,
+          0.9969246143292927,
+          0.9774361949630618
+        ],
+        "channel_mse": [
+          0.03371590585689005,
+          0.017330201302915873,
+          0.034203447826272486
+        ]
+      }
+    },
+    "mean": {
+      "s_nmse_flat": 0.11998215595228864,
+      "s_nmse_model": 0.11998215595228866,
+      "s_nmse_flat_per_channel": [
+        0.10830180040419618,
+        0.20198074702456545,
+        0.10796507033192956
+      ],
+      "target": {
+        "mse": 0.027614537165637748,
+        "zero_mse": 0.039529261781901574,
+        "r2": 0.30141530803185823,
+        "block_nmse": [
+          0.6476758574307148,
+          0.969408983076373,
+          0.9949591315032623,
+          0.9752283032260544
+        ],
+        "channel_mse": [
+          0.032696381731402054,
+          0.016989682331425643,
+          0.03315754743408553
+        ]
+      }
+    },
+    "flat_band_thz": [
+      304.9257600598844,
+      449.8904656621244
+    ]
+  },
+  "recovery_worst_rel_error": 3.53886998777559e-07,
+  "n_valid_bins": 49,
+  "minutes_last_run": 13.141008265813191
+}
