@@ -1,0 +1,136 @@
+[data] dataset/freeform_data_deembed20fs.mat: train (50000, 3, 2000)  test (10000, 3, 2000)  images (64, 64)  de-embedded by 20 fs; spectra on 49 of 49 bins (254.9-494.9 THz) reproduce the traces to 3.5e-07 (worst relative error); operator: dft; model frame: de-embedded by 20 fs; device cuda
+[model] GeoCNN width 32 (x1, x2, x4, x8), 2 blocks per stage, hidden 512, dropout 0.1; augmentation c2; 3 cross-fitted CNNs on 42500 fitting structures, stopping early on 2500 others; validation 5000 (never seen by the CNNs), test 10000; training seed 42
+[fold 0] CNN on 28333 fitting structures; it predicts the other 14167 (out of fold)
+[fold 0] epoch   0  (mean spectrum)  early-stopping |dS|^2 70.18927  NMSE 0.7738
+[fold 0] epoch   1  train 57.17925  early-stopping 51.80074  NMSE 0.5711  lr 4.6e-04  53s
+[fold 0] epoch   2  train 41.85591  early-stopping 43.18493  NMSE 0.4761  lr 1.1e-03  38s
+[fold 0] epoch   3  train 33.55823  early-stopping 33.54756  NMSE 0.3698  lr 1.7e-03  38s
+[fold 0] epoch   4  train 29.33038  early-stopping 29.29950  NMSE 0.3230  lr 2.0e-03  38s
+[fold 0] epoch   5  train 26.15367  early-stopping 26.58663  NMSE 0.2931  lr 2.0e-03  38s
+[fold 0] epoch   6  train 23.54781  early-stopping 22.69837  NMSE 0.2502  lr 2.0e-03  38s
+[fold 0] epoch   7  train 21.48028  early-stopping 21.47708  NMSE 0.2368  lr 2.0e-03  38s
+[fold 0] epoch   8  train 20.00912  early-stopping 20.03186  NMSE 0.2208  lr 1.9e-03  38s
+[fold 0] epoch   9  train 18.75844  early-stopping 19.06173  NMSE 0.2101  lr 1.9e-03  38s
+[fold 0] epoch  10  train 17.65054  early-stopping 17.85899  NMSE 0.1969  lr 1.9e-03  38s
+[fold 0] epoch  11  train 16.76733  early-stopping 17.56602  NMSE 0.1937  lr 1.8e-03  38s
+[fold 0] epoch  12  train 15.96935  early-stopping 16.69111  NMSE 0.1840  lr 1.8e-03  38s
+[fold 0] epoch  13  train 15.24555  early-stopping 16.55192  NMSE 0.1825  lr 1.7e-03  38s
+[fold 0] epoch  14  train 14.57442  early-stopping 15.34808  NMSE 0.1692  lr 1.6e-03  38s
+[fold 0] epoch  15  train 14.00279  early-stopping 14.62934  NMSE 0.1613  lr 1.6e-03  38s
+[fold 0] epoch  16  train 13.50143  early-stopping 15.20625  NMSE 0.1676  lr 1.5e-03  38s
+[fold 0] epoch  17  train 13.02798  early-stopping 14.42156  NMSE 0.1590  lr 1.4e-03  38s
+[fold 0] epoch  18  train 12.58514  early-stopping 14.23386  NMSE 0.1569  lr 1.3e-03  38s
+[fold 0] epoch  19  train 12.15445  early-stopping 13.98323  NMSE 0.1542  lr 1.3e-03  38s
+[fold 0] epoch  20  train 11.82921  early-stopping 14.11095  NMSE 0.1556  lr 1.2e-03  38s
+[fold 0] epoch  21  train 11.50261  early-stopping 13.28948  NMSE 0.1465  lr 1.1e-03  38s
+[fold 0] epoch  22  train 11.15999  early-stopping 13.26867  NMSE 0.1463  lr 1.0e-03  38s
+[fold 0] epoch  23  train 10.79909  early-stopping 13.14620  NMSE 0.1449  lr 9.1e-04  38s
+[fold 0] epoch  24  train 10.55718  early-stopping 12.77050  NMSE 0.1408  lr 8.3e-04  38s
+[fold 0] epoch  25  train 10.28433  early-stopping 12.68011  NMSE 0.1398  lr 7.4e-04  38s
+[fold 0] epoch  26  train 10.02544  early-stopping 12.51816  NMSE 0.1380  lr 6.6e-04  38s
+[fold 0] epoch  27  train 9.81190  early-stopping 12.44871  NMSE 0.1372  lr 5.8e-04  38s
+[fold 0] epoch  28  train 9.58473  early-stopping 12.35502  NMSE 0.1362  lr 5.0e-04  38s
+[fold 0] epoch  29  train 9.39287  early-stopping 12.44513  NMSE 0.1372  lr 4.3e-04  38s
+[fold 0] epoch  30  train 9.20295  early-stopping 12.16054  NMSE 0.1341  lr 3.6e-04  38s
+[fold 0] epoch  31  train 9.04949  early-stopping 12.16494  NMSE 0.1341  lr 2.9e-04  38s
+[fold 0] epoch  32  train 8.90190  early-stopping 12.01368  NMSE 0.1324  lr 2.4e-04  38s
+[fold 0] epoch  33  train 8.77533  early-stopping 11.97181  NMSE 0.1320  lr 1.8e-04  38s
+[fold 0] epoch  34  train 8.67569  early-stopping 11.93514  NMSE 0.1316  lr 1.4e-04  38s
+[fold 0] epoch  35  train 8.56479  early-stopping 11.92133  NMSE 0.1314  lr 9.5e-05  38s
+[fold 0] epoch  36  train 8.50530  early-stopping 11.90217  NMSE 0.1312  lr 6.2e-05  38s
+[fold 0] epoch  37  train 8.43452  early-stopping 11.86673  NMSE 0.1308  lr 3.6e-05  38s
+[fold 0] epoch  38  train 8.39582  early-stopping 11.85745  NMSE 0.1307  lr 1.7e-05  38s
+[fold 0] epoch  39  train 8.35970  early-stopping 11.85247  NMSE 0.1307  lr 5.8e-06  38s
+[fold 0] epoch  40  train 8.35698  early-stopping 11.86241  NMSE 0.1308  lr 2.0e-06  38s
+[fold 0] best epoch 39: S(f) NMSE 0.1168 on its 14167 held-out structures, 0.1175 on validation (valid bins, symmetric views; 27.2 min)
+[fold 1] CNN on 28333 fitting structures; it predicts the other 14167 (out of fold)
+[fold 1] epoch   0  (mean spectrum)  early-stopping |dS|^2 70.19184  NMSE 0.7738
+[fold 1] epoch   1  train 56.83458  early-stopping 62.57638  NMSE 0.6899  lr 4.6e-04  38s
+[fold 1] epoch   2  train 41.08786  early-stopping 49.79593  NMSE 0.5490  lr 1.1e-03  38s
+[fold 1] epoch   3  train 32.99910  early-stopping 32.54531  NMSE 0.3588  lr 1.7e-03  39s
+[fold 1] epoch   4  train 29.03957  early-stopping 30.23035  NMSE 0.3333  lr 2.0e-03  38s
+[fold 1] epoch   5  train 25.85207  early-stopping 24.26665  NMSE 0.2675  lr 2.0e-03  38s
+[fold 1] epoch   6  train 23.31340  early-stopping 22.94228  NMSE 0.2529  lr 2.0e-03  38s
+[fold 1] epoch   7  train 21.32200  early-stopping 21.58165  NMSE 0.2379  lr 2.0e-03  38s
+[fold 1] epoch   8  train 19.83076  early-stopping 19.88956  NMSE 0.2193  lr 1.9e-03  38s
+[fold 1] epoch   9  train 18.55721  early-stopping 18.52475  NMSE 0.2042  lr 1.9e-03  38s
+[fold 1] epoch  10  train 17.44973  early-stopping 17.89165  NMSE 0.1972  lr 1.9e-03  39s
+[fold 1] epoch  11  train 16.53129  early-stopping 17.26527  NMSE 0.1903  lr 1.8e-03  38s
+[fold 1] epoch  12  train 15.75017  early-stopping 16.93212  NMSE 0.1867  lr 1.8e-03  38s
+[fold 1] epoch  13  train 15.00966  early-stopping 15.90610  NMSE 0.1754  lr 1.7e-03  38s
+[fold 1] epoch  14  train 14.40669  early-stopping 15.11516  NMSE 0.1666  lr 1.6e-03  38s
+[fold 1] epoch  15  train 13.82899  early-stopping 15.05937  NMSE 0.1660  lr 1.6e-03  38s
+[fold 1] epoch  16  train 13.31694  early-stopping 14.41967  NMSE 0.1590  lr 1.5e-03  38s
+[fold 1] epoch  17  train 12.81073  early-stopping 14.10504  NMSE 0.1555  lr 1.4e-03  38s
+[fold 1] epoch  18  train 12.46116  early-stopping 13.87769  NMSE 0.1530  lr 1.3e-03  38s
+[fold 1] epoch  19  train 12.05632  early-stopping 13.92249  NMSE 0.1535  lr 1.3e-03  38s
+[fold 1] epoch  20  train 11.66299  early-stopping 13.42445  NMSE 0.1480  lr 1.2e-03  38s
+[fold 1] epoch  21  train 11.30676  early-stopping 13.20172  NMSE 0.1455  lr 1.1e-03  38s
+[fold 1] epoch  22  train 11.00065  early-stopping 13.21341  NMSE 0.1457  lr 1.0e-03  38s
+[fold 1] epoch  23  train 10.69654  early-stopping 12.79723  NMSE 0.1411  lr 9.1e-04  38s
+[fold 1] epoch  24  train 10.43077  early-stopping 12.74061  NMSE 0.1405  lr 8.3e-04  38s
+[fold 1] epoch  25  train 10.17154  early-stopping 12.77898  NMSE 0.1409  lr 7.4e-04  38s
+[fold 1] epoch  26  train 9.90996  early-stopping 12.54648  NMSE 0.1383  lr 6.6e-04  38s
+[fold 1] epoch  27  train 9.68912  early-stopping 12.37571  NMSE 0.1364  lr 5.8e-04  38s
+[fold 1] epoch  28  train 9.46900  early-stopping 12.20944  NMSE 0.1346  lr 5.0e-04  38s
+[fold 1] epoch  29  train 9.27186  early-stopping 12.12150  NMSE 0.1336  lr 4.3e-04  38s
+[fold 1] epoch  30  train 9.10705  early-stopping 12.09398  NMSE 0.1333  lr 3.6e-04  38s
+[fold 1] epoch  31  train 8.91982  early-stopping 12.00243  NMSE 0.1323  lr 2.9e-04  38s
+[fold 1] epoch  32  train 8.77668  early-stopping 11.91188  NMSE 0.1313  lr 2.4e-04  38s
+[fold 1] epoch  33  train 8.65670  early-stopping 11.87828  NMSE 0.1310  lr 1.8e-04  38s
+[fold 1] epoch  34  train 8.55104  early-stopping 11.88802  NMSE 0.1311  lr 1.4e-04  38s
+[fold 1] epoch  35  train 8.48085  early-stopping 11.81378  NMSE 0.1302  lr 9.5e-05  38s
+[fold 1] epoch  36  train 8.39291  early-stopping 11.77333  NMSE 0.1298  lr 6.2e-05  38s
+[fold 1] epoch  37  train 8.34443  early-stopping 11.78479  NMSE 0.1299  lr 3.6e-05  38s
+[fold 1] epoch  38  train 8.31000  early-stopping 11.77437  NMSE 0.1298  lr 1.7e-05  39s
+[fold 1] epoch  39  train 8.27828  early-stopping 11.75766  NMSE 0.1296  lr 5.8e-06  38s
+[fold 1] epoch  40  train 8.26754  early-stopping 11.75494  NMSE 0.1296  lr 2.0e-06  38s
+[fold 1] best epoch 40: S(f) NMSE 0.1174 on its 14167 held-out structures, 0.1164 on validation (valid bins, symmetric views; 26.2 min)
+[fold 2] CNN on 28334 fitting structures; it predicts the other 14166 (out of fold)
+[fold 2] epoch   0  (mean spectrum)  early-stopping |dS|^2 70.18940  NMSE 0.7738
+[fold 2] epoch   1  train 56.82828  early-stopping 52.12539  NMSE 0.5747  lr 4.6e-04  38s
+[fold 2] epoch   2  train 40.78428  early-stopping 48.08048  NMSE 0.5301  lr 1.1e-03  38s
+[fold 2] epoch   3  train 32.88288  early-stopping 36.43613  NMSE 0.4017  lr 1.7e-03  38s
+[fold 2] epoch   4  train 29.18877  early-stopping 28.62779  NMSE 0.3156  lr 2.0e-03  39s
+[fold 2] epoch   5  train 26.00563  early-stopping 27.75071  NMSE 0.3059  lr 2.0e-03  39s
+[fold 2] epoch   6  train 23.29318  early-stopping 24.21301  NMSE 0.2669  lr 2.0e-03  39s
+[fold 2] epoch   7  train 21.43377  early-stopping 21.09696  NMSE 0.2326  lr 2.0e-03  38s
+[fold 2] epoch   8  train 19.89554  early-stopping 19.50021  NMSE 0.2150  lr 1.9e-03  38s
+[fold 2] epoch   9  train 18.63383  early-stopping 18.81712  NMSE 0.2074  lr 1.9e-03  38s
+[fold 2] epoch  10  train 17.62544  early-stopping 17.48082  NMSE 0.1927  lr 1.9e-03  38s
+[fold 2] epoch  11  train 16.66405  early-stopping 17.32653  NMSE 0.1910  lr 1.8e-03  38s
+[fold 2] epoch  12  train 15.85412  early-stopping 17.56142  NMSE 0.1936  lr 1.8e-03  38s
+[fold 2] epoch  13  train 15.14596  early-stopping 16.07555  NMSE 0.1772  lr 1.7e-03  38s
+[fold 2] epoch  14  train 14.54195  early-stopping 15.56251  NMSE 0.1716  lr 1.6e-03  38s
+[fold 2] epoch  15  train 14.01244  early-stopping 15.26729  NMSE 0.1683  lr 1.6e-03  38s
+[fold 2] epoch  16  train 13.47185  early-stopping 14.50510  NMSE 0.1599  lr 1.5e-03  38s
+[fold 2] epoch  17  train 12.97782  early-stopping 14.25354  NMSE 0.1571  lr 1.4e-03  38s
+[fold 2] epoch  18  train 12.59994  early-stopping 14.21860  NMSE 0.1568  lr 1.3e-03  38s
+[fold 2] epoch  19  train 12.18817  early-stopping 13.87487  NMSE 0.1530  lr 1.3e-03  38s
+[fold 2] epoch  20  train 11.84937  early-stopping 13.74640  NMSE 0.1515  lr 1.2e-03  38s
+[fold 2] epoch  21  train 11.42297  early-stopping 13.30149  NMSE 0.1466  lr 1.1e-03  38s
+[fold 2] epoch  22  train 11.13295  early-stopping 13.28323  NMSE 0.1464  lr 1.0e-03  38s
+[fold 2] epoch  23  train 10.87365  early-stopping 13.17802  NMSE 0.1453  lr 9.1e-04  38s
+[fold 2] epoch  24  train 10.53558  early-stopping 12.72542  NMSE 0.1403  lr 8.3e-04  38s
+[fold 2] epoch  25  train 10.25788  early-stopping 12.87546  NMSE 0.1419  lr 7.4e-04  38s
+[fold 2] epoch  26  train 10.02348  early-stopping 12.58186  NMSE 0.1387  lr 6.6e-04  38s
+[fold 2] epoch  27  train 9.78952  early-stopping 12.54496  NMSE 0.1383  lr 5.8e-04  38s
+[fold 2] epoch  28  train 9.56063  early-stopping 12.53459  NMSE 0.1382  lr 5.0e-04  38s
+[fold 2] epoch  29  train 9.39595  early-stopping 12.18029  NMSE 0.1343  lr 4.3e-04  38s
+[fold 2] epoch  30  train 9.21942  early-stopping 12.08442  NMSE 0.1332  lr 3.6e-04  38s
+[fold 2] epoch  31  train 9.04867  early-stopping 12.06846  NMSE 0.1330  lr 2.9e-04  38s
+[fold 2] epoch  32  train 8.89271  early-stopping 12.01013  NMSE 0.1324  lr 2.4e-04  38s
+[fold 2] epoch  33  train 8.74669  early-stopping 11.95642  NMSE 0.1318  lr 1.8e-04  38s
+[fold 2] epoch  34  train 8.65206  early-stopping 11.89736  NMSE 0.1312  lr 1.4e-04  38s
+[fold 2] epoch  35  train 8.55883  early-stopping 11.86861  NMSE 0.1308  lr 9.5e-05  38s
+[fold 2] epoch  36  train 8.48690  early-stopping 11.83416  NMSE 0.1305  lr 6.2e-05  38s
+[fold 2] epoch  37  train 8.41126  early-stopping 11.82253  NMSE 0.1303  lr 3.6e-05  38s
+[fold 2] epoch  38  train 8.36793  early-stopping 11.80888  NMSE 0.1302  lr 1.7e-05  38s
+[fold 2] epoch  39  train 8.37520  early-stopping 11.82473  NMSE 0.1304  lr 5.8e-06  38s
+[fold 2] epoch  40  train 8.35016  early-stopping 11.80330  NMSE 0.1301  lr 2.0e-06  38s
+[fold 2] best epoch 40: S(f) NMSE 0.1176 on its 14166 held-out structures, 0.1168 on validation (valid bins, symmetric views; 26.2 min)
+[cnn] S(f) NMSE over the valid bins (dft operator's basis), each structure predicted by a CNN that never trained on it: fitting 0.1173; validation 0.1172 with one CNN each (the fusions' input), 0.1066 with the mean of the 3 (symmetric views)
+[test] no simulation, one CNN per structure: S(f) NMSE over 305-450 THz 0.1120, through the operator trace
+[test] no simulation, one CNN per structure: target y[400:1200] R2 0.3181  block NMSE 0.624 0.998 0.998 0.976
+[test] for reference, the mean of the 3 CNNs: S(f) NMSE 0.1022, target R2 0.3487
+[saved] results/freeform_data_deembed20fs_geo_cnn_dft_s42.json  logs/freeform_data_deembed20fs_geo_cnn_dft_s42.txt  checkpoints/freeform_data_deembed20fs_geo_cnn_dft_s42_fold*.pt  predictions/freeform_data_deembed20fs_geo_cnn_dft_s42.npz

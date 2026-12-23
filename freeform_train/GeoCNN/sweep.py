@@ -41,9 +41,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 FD_DIR = os.path.join(ROOT, "freeform_train", "FD_PINN")
 sys.path.insert(0, ROOT)
-from model.FD_PINN import build_operator_numpy  # noqa: E402
 from model.GeoCNN import (GaussianFusion, choose_fusion, frame_factor, frame_rotation, real_matrix,  # noqa: E402
                           to_real, valid_bins)
+from model.operators import build_operator  # noqa: E402
 
 
 def _load(path, name):
@@ -122,6 +122,7 @@ def window_to_match(windows_fs, err, level):
 def main():
     args = build_parser().parse_args()
     ts = args.seed if args.train_seed is None else args.train_seed
+    op_tag = "" if args.operator == "generator" else f"_{args.operator}"
     stem = os.path.splitext(os.path.basename(args.mat))[0]
     prefixes = [int(p) for p in args.prefixes.split(",")]
     nogeo_prefixes = [int(p) for p in args.nogeo_prefixes.split(",") if p]
@@ -135,13 +136,16 @@ def main():
     tr, te, d = data["tr"], data["te"], data["deembed"]
     dt = float(data["t"][1] - data["t"][0])
     spectral = fd.SpectralError(te, data["t"], d, args.input_file, args.max_time, args.taper_ratio)
-    A, f_bins, _ = build_operator_numpy(args.input_file, n_points=te.shape[-1], max_time=args.max_time,
-                                        taper_ratio=args.taper_ratio)
+    Pz = np.load(args.pred)
+    made_with = str(Pz["operator"]) if "operator" in Pz else "generator"
+    if made_with != args.operator:
+        raise ValueError(f"{args.pred} was made with the {made_with} operator, not {args.operator}")
+    A, f_bins, _ = build_operator(args.operator, data["t"], args.input_file,
+                                  band_k=Pz["band_k"] if "band_k" in Pz else None, max_time=args.max_time,
+                                  taper_ratio=args.taper_ratio)
     valid = valid_bins(A)
     M = real_matrix(A, valid=valid)
     C = te.shape[1]
-
-    Pz = np.load(args.pred)
     assert np.allclose(Pz["f_bins"], f_bins) and np.array_equal(Pz["valid"], valid), "predictions are on other bins"
     vi, ti = geo.split(len(tr), args.val_frac, args.seed)
     if args.max_train:
@@ -206,13 +210,14 @@ def main():
         nonlocal feats
         a = argparse.Namespace(**vars(args))
         a.prefix, a.head, a.no_geo = p, "free", no_geo
-        a.tag = f"{stem}_p{p}_{'nogeo' if no_geo else 'geo'}_s{ts}"
+        a.tag = f"{stem}_p{p}_{'nogeo' if no_geo else 'geo'}{op_tag}_s{ts}"
         path = os.path.join(args.out_dir, "results", f"{a.tag}.json")
         key = fus.run_key(a, pred_id)
         if os.path.exists(path) and not args.rerun:
             res = json.load(open(path))
             saved = res.get("key") or {}
-            diff = {k: (saved.get(k), key.get(k)) for k in sorted(set(saved) | set(key)) if saved.get(k) != key.get(k)}
+            diff = {k: (saved.get(k), key.get(k)) for k in sorted(set(saved) | set(key))
+                    if saved.get(k) != key.get(k) and not geo.legacy_equal(k, saved, key)}
             if diff:
                 raise RuntimeError(f"{fds.shown(path)} was made with other arguments (saved, now): {diff}. Delete it, "
                                    "or pass --rerun to train it again.")
@@ -223,7 +228,8 @@ def main():
             feats = fus.geo_features(Pz, args.geo_pcs)
         print(f"\n[sweep] FD-PINN {'without geometry' if no_geo else '+ geometry'} at window {p} ({p * dt:.1f} fs), "
               f"training seed {ts}", flush=True)
-        return fus.run(a, data, None if no_geo else feats, spectral)
+        band = dict(band_k=np.asarray(Pz["band_k"])) if "band_k" in Pz else None
+        return fus.run(a, data, band if no_geo else feats, spectral)
 
     learned = {p: trained(p, False) for p in prefixes}
     nogeo = {p: trained(p, True) for p in nogeo_prefixes}
@@ -271,7 +277,8 @@ def main():
               f"S(f) truncation {fmt('s_truncation')}  ridge {fmt('s_ridge')}  PINN {fmt('s_pinn')}/{fmt('s_free')}  "
               f"no geometry {fmt('s_nogeo')}  +geometry {fmt('s_learned')}  Gaussian {fmt('s_gauss')}  population {fmt('s_pop')}", flush=True)
 
-    summary = dict(mat=os.path.basename(args.mat), deembed_fs=d, dt_fs=dt, train_seed=ts, target=[T0, T],
+    summary = dict(mat=os.path.basename(args.mat), deembed_fs=d, dt_fs=dt, train_seed=ts, operator=args.operator,
+                   target=[T0, T],
                    target_fs=[T0 * dt, T * dt], cnn=os.path.basename(args.pred), cnn_trained_on=str(Pz["mat"]),
                    flat_band_thz=spectral.flat_band_thz, n_test=len(te), n_val=len(vi), geometry_only=geo_only,
                    population_prior_vs_ridge_r2=[None if r.get("ridge_r2") is None else r["pop_r2"] - r["ridge_r2"]
@@ -296,14 +303,14 @@ def main():
             summary["pinn_block_nmse"] = json.load(open(pth))["test"]["block_nmse"]
     text = table(summary)
     print("\n" + text)
-    base = os.path.join(args.out_dir, "results", f"sweep_{stem}_s{ts}")
+    base = os.path.join(args.out_dir, "results", f"sweep_{stem}{op_tag}_s{ts}")
     with open(base + ".md", "w") as f:
         f.write(text + "\n")
     with open(base + ".json", "w") as f:
         json.dump(summary, f, indent=2)
     print(f"[saved] {fds.shown(base)}.md and .json")
     if len(prefixes) > 1 and not args.no_fig:
-        png = os.path.join(ROOT, "docs", "figs", f"geo_cnn_sweep_{stem}_s{ts}.png")
+        png = os.path.join(ROOT, "docs", "figs", f"geo_cnn_sweep_{stem}{op_tag}_s{ts}.png")
         os.makedirs(os.path.dirname(png), exist_ok=True)
         plot(summary).savefig(png, dpi=200, bbox_inches="tight")
         print(f"[saved] {fds.shown(png)}")
@@ -320,7 +327,8 @@ def table(s):
     keys = ["ridge", "pinn", "free"] + (["nogeo"] if any(r.get("nogeo_r2") is not None for r in rows) else []) \
         + ["learned", "gauss"]
     cols = [LABEL[k] for k in keys]
-    out = [f"### {s['mat']}{shift}, training seed {s.get('train_seed')}", "",
+    op = "" if s.get("operator", "generator") == "generator" else f", operator built from the data ({s['operator']})"
+    out = [f"### {s['mat']}{shift}, training seed {s.get('train_seed')}{op}", "",
            f"{s['n_test']} test traces. CNN spectra: {s['cnn']} (cross-fitted CNNs from the images). FD-PINN + "
            "geometry = the FD-PINN (no poles) whose correction also sees the CNN's spectrum; Gaussian fusion = the "
            "CNN's spectrum updated with the window through the exact operator. Ridge = the report's per-channel ridge.", "",
