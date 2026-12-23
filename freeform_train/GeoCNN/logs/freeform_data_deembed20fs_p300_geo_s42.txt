@@ -1,0 +1,39 @@
+[data] dataset/freeform_data_deembed20fs.mat  window y[0:300] (30.0 fs)  target y[400:1200]  train (45000, 3, 1200)  val (5000, 3, 1200)  test (10000, 3, 2000)  de-embedded by 20 fs  device cuda  training seed 42
+[geometry] the correction also sees 32 features of the CNN's spectrum (freeform_data_deembed20fs_geo_cnn_s42.npz, one CNN that never trained on the structure; leading principal components, 99.0% of its variance)
+[model] FD-PINN + geometry, free head, hidden=512 depth=3 params=1587685  loss = MSE[300:1200] + 0.00781 * MSE[0:300]
+[ridge start] linear part = closed-form per-channel ridge of y[0:1200] (lambda on y[300:1200]): ch0 lambda 1e-06 val 0.01545, ch1 lambda 0.0001 val 0.00702, ch2 lambda 1e-06 val 0.01484
+[linear start] test R2 0.6450 on y[400:1200]  S(f) NMSE completion 0.0272
+epoch   0  (start)          val 0.01244  R2 0.8687
+epoch   1  train 0.01228  val 0.01236  R2 0.8695  tau  20.02 fs  lr 3.3e-04  0s
+epoch   2  train 0.01185  val 0.01160  R2 0.8776  tau  19.96 fs  lr 7.8e-04  0s
+epoch   3  train 0.01100  val 0.01077  R2 0.8863  tau  20.00 fs  lr 1.0e-03  0s
+epoch   4  train 0.01017  val 0.01023  R2 0.8920  tau  19.96 fs  lr 1.0e-03  0s
+epoch   5  train 0.00944  val 0.00992  R2 0.8953  tau  19.98 fs  lr 9.9e-04  0s
+epoch   6  train 0.00879  val 0.00975  R2 0.8971  tau  19.98 fs  lr 9.7e-04  0s
+epoch   7  train 0.00821  val 0.00956  R2 0.8991  tau  19.97 fs  lr 9.5e-04  0s
+epoch   8  train 0.00766  val 0.00954  R2 0.8993  tau  19.98 fs  lr 9.2e-04  0s
+epoch   9  train 0.00719  val 0.00962  R2 0.8984  tau  19.97 fs  lr 8.8e-04  0s
+epoch  10  train 0.00673  val 0.00965  R2 0.8981  tau  19.95 fs  lr 8.4e-04  0s
+epoch  11  train 0.00633  val 0.00969  R2 0.8977  tau  19.95 fs  lr 8.0e-04  0s
+epoch  12  train 0.00596  val 0.00979  R2 0.8967  tau  19.95 fs  lr 7.5e-04  0s
+epoch  13  train 0.00565  val 0.00984  R2 0.8961  tau  19.95 fs  lr 7.0e-04  0s
+epoch  14  train 0.00538  val 0.00983  R2 0.8962  tau  19.96 fs  lr 6.4e-04  0s
+epoch  15  train 0.00513  val 0.00992  R2 0.8953  tau  19.95 fs  lr 5.9e-04  0s
+epoch  16  train 0.00492  val 0.00995  R2 0.8950  tau  19.96 fs  lr 5.3e-04  0s
+epoch  17  train 0.00472  val 0.01003  R2 0.8942  tau  19.95 fs  lr 4.7e-04  0s
+epoch  18  train 0.00455  val 0.01005  R2 0.8939  tau  19.95 fs  lr 4.1e-04  0s
+epoch  19  train 0.00439  val 0.01012  R2 0.8932  tau  19.96 fs  lr 3.6e-04  0s
+epoch  20  train 0.00426  val 0.01015  R2 0.8929  tau  19.95 fs  lr 3.0e-04  0s
+epoch  21  train 0.00414  val 0.01021  R2 0.8923  tau  19.94 fs  lr 2.5e-04  0s
+epoch  22  train 0.00404  val 0.01022  R2 0.8921  tau  19.95 fs  lr 2.0e-04  0s
+epoch  23  train 0.00395  val 0.01025  R2 0.8918  tau  19.95 fs  lr 1.6e-04  0s
+epoch  24  train 0.00388  val 0.01029  R2 0.8914  tau  19.95 fs  lr 1.2e-04  0s
+epoch  25  train 0.00381  val 0.01030  R2 0.8913  tau  19.95 fs  lr 8.3e-05  0s
+epoch  26  train 0.00377  val 0.01034  R2 0.8909  tau  19.95 fs  lr 5.4e-05  0s
+epoch  27  train 0.00374  val 0.01035  R2 0.8908  tau  19.95 fs  lr 3.1e-05  0s
+epoch  28  train 0.00371  val 0.01034  R2 0.8909  tau  19.95 fs  lr 1.4e-05  0s
+epoch  29  train 0.00369  val 0.01035  R2 0.8908  tau  19.95 fs  lr 4.3e-06  0s
+epoch  30  train 0.00368  val 0.01035  R2 0.8908  tau  19.95 fs  lr 1.0e-06  0s
+[test] target y[400:1200]: MSE 0.01081  R2 0.7264  (predict-zero 0.0395)  block NMSE 0.174 0.801 0.893 0.741  best epoch 8  tau 19.98 fs
+[test] S(f) NMSE over 305-450 THz: truncation 0.1758  completion 0.0203  model spectrum 0.0204
+[saved] results/freeform_data_deembed20fs_p300_geo_s42.json  logs/freeform_data_deembed20fs_p300_geo_s42.txt  (0.3 min)
