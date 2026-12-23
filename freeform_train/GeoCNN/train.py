@@ -7,26 +7,34 @@ float32; the worst reconstruction error is logged), in the frame de-embedded by 
 The split is the one every freeform baseline uses: a seed-42 permutation of the 50 000 training
 structures, 5 000 for validation and 45 000 for fitting, and the usual 10 000 test structures.
 
-Cross-fitting: the 45 000 fitting structures are cut into --folds parts (3), and one CNN is trained
-per part on the others, so every fitting structure gets a prediction from a CNN that never saw it.
-sweep.py's fusions learn from those out-of-fold spectra (a CNN's predictions on its own training
-structures are too good, and a fusion trained on them would trust the geometry too much). Validation
-and test spectra are the mean of the fold CNNs, each averaged over symmetric views of the image. Every
-CNN stops on the same validation set.
+What the CNNs see, and what the fusions get:
+* The CNNs never see the validation set. They stop early on --cnn_stop (2 500) fitting structures that
+  none of them trains on, and the validation set is left to tune the fusions, as the baselines tune on it.
+* The other fitting structures are cut into --folds parts (3), and one CNN is trained per part on the
+  others, so each of them gets the prediction of a CNN that never trained on it (out of fold).
+* Every other structure (the early-stopping slice, validation and test) gets the prediction of one of
+  the fold CNNs, drawn at random per structure. The fusions' geometry input is therefore one CNN's
+  prediction for a structure it never trained on, alike in training, validation and test. The mean of
+  the CNNs is scored too, for reference only.
+* --train_seed (default --seed) sets the folds, the early-stopping slice, the draws and the training
+  randomness. The split always comes from --seed.
 
-Scores on the test set, with no recorded sample:
-* S(f) NMSE over the untapered band, as utils/window_sweep.py and the FD-PINN measure it (also
-  through the whole operator trace and the FD-PINN's SpectralError, as a check);
-* R^2 = 1 - MSE / MSE(predict zero) of the operator trace on the fixed target y[tg_start:tg_end],
-  and the NMSE of each 200-sample block.
+Scores on the test set, with no recorded sample (one CNN per structure, and the mean of the CNNs):
+* S(f) NMSE over the untapered band, as utils/window_sweep.py and the FD-PINN measure it (also through
+  the whole operator trace and the FD-PINN's SpectralError, as a check);
+* R^2 = 1 - MSE / MSE(predict zero) of the operator trace on the fixed target y[tg_start:tg_end], and
+  the NMSE of each 200-sample block.
 
 From the repo root:
-    python freeform_train/GeoCNN/train.py                  # the 20 fs file, as the sweep uses
-    python freeform_train/GeoCNN/sweep.py                  # with every window (needs this first)
+    python freeform_train/GeoCNN/train.py                       # the 20 fs file, training seed 42
+    python freeform_train/GeoCNN/train.py --train_seed 43       # another training seed
+    python freeform_train/GeoCNN/sweep.py                       # with every window (needs this first)
 
 Writes freeform_train/GeoCNN/results/<tag>.json, logs/<tag>.txt, checkpoints/<tag>_fold<k>.pt and
-predictions/<tag>.npz (spectra for sweep.py). A fold already saved is skipped, so a job stopped by
-its time limit carries on when submitted again.
+predictions/<tag>.npz (spectra for sweep.py), with <tag> = <file>_geo_cnn_s<training seed>. Every output
+stores the arguments and structures it was made with. A fold saved with the same ones is reused, so a job
+stopped by its time limit carries on when submitted again; one saved with other ones stops the run
+(--rerun trains it again).
 """
 import argparse
 import copy
@@ -48,6 +56,10 @@ from model.GeoCNN import (SCALE, GeoCNN, array_hash, frame_factor, predict, rand
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+# arguments that change what a fold or the predictions file holds: stored in every output, checked on reuse
+META_KEYS = ("frame_fs", "seed", "val_frac", "max_train", "folds", "cnn_stop", "width", "blocks", "hidden",
+             "dropout", "aug", "epochs", "batch_size", "lr", "weight_decay", "no_tta", "max_time", "taper_ratio")
+
 
 def _load(path, name):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -66,7 +78,12 @@ def build_parser():
                     help="predict S(f) exp(+i 2 pi f tau0) with this port delay tau0 removed, fs")
     ap.add_argument("--tg_start", type=int, default=400, help="start of the fixed R^2 target")
     ap.add_argument("--tg_end", type=int, default=1200, help="end of the fixed R^2 target")
+    ap.add_argument("--train_seed", type=int, default=None,
+                    help="seed of the folds, the early-stopping slice, the CNN draws and the training "
+                         "(default: --seed); the split always comes from --seed")
     ap.add_argument("--folds", type=int, default=3, help="cross-fitting folds of the fitting structures (at least 2)")
+    ap.add_argument("--cnn_stop", type=int, default=2500,
+                    help="fitting structures the CNNs stop early on; none of the CNNs trains on them")
     ap.add_argument("--fold", default="all",
                     help="train only these folds (comma list, e.g. 0,1); predictions are assembled once all are saved")
     ap.add_argument("--rerun", action="store_true", help="train again where a fold is saved")
@@ -82,7 +99,7 @@ def build_parser():
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--weight_decay", type=float, default=1e-4)
     ap.add_argument("--val_frac", type=float, default=0.1)
-    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--seed", type=int, default=42, help="seed of the split (the baselines' is 42)")
     ap.add_argument("--max_train", type=int, default=0, help="use only this many fitting structures (quick tests)")
     ap.add_argument("--no_tta", action="store_true", help="predict without averaging over symmetric views")
     ap.add_argument("--threads", type=int, default=0)
@@ -119,7 +136,7 @@ def split(n, val_frac, seed):
 
 
 def folds_of(n, k, seed):
-    """Fold of each of n fitting structures, balanced and fixed by the seed."""
+    """Fold of each of n structures, balanced and fixed by the seed."""
     f = np.empty(n, dtype=int)
     f[np.random.default_rng(seed + 1).permutation(n)] = np.arange(n) % k
     return f
@@ -149,9 +166,26 @@ def s_nmse(S, S_true, sel):
     return float((np.abs(S[:, :, sel] - S_true[:, :, sel]) ** 2).sum() / (np.abs(S_true[:, :, sel]) ** 2).sum())
 
 
-def train_cnn(args, Xtr, Ytr, Xva, Yva, mask, device, log, label, seed):
-    """One CNN on images Xtr [N, H, W] (uint8, on device) and targets Ytr [N, C, F, 2], stopped on the
-    validation loss. Returns the model at its best epoch, that epoch and the history."""
+def meta_of(args, data, valid, ts, vi, ti, stop, pool, fo):
+    """What a fold or the predictions file depends on: the key arguments and the structures in each role."""
+    meta = {k: getattr(args, k) for k in META_KEYS}
+    meta.update(mat=os.path.basename(args.mat), deembed_fs=data["deembed"], train_seed=ts,
+                n_valid_bins=int(valid.sum()), val_hash=array_hash(vi), fit_hash=array_hash(ti),
+                stop_hash=array_hash(stop), fold_hash=array_hash(np.stack([pool, fo])))
+    return meta
+
+
+def check_meta(saved, current, what):
+    """Stop if an output was made with other arguments or structures than the current run's."""
+    diff = {k: (saved.get(k), current.get(k)) for k in sorted(set(saved) | set(current)) if saved.get(k) != current.get(k)}
+    if diff:
+        raise RuntimeError(f"{what} was made with other arguments (saved, now): {diff}. Delete it, or pass --rerun "
+                           "to make it again.")
+
+
+def train_cnn(args, Xtr, Ytr, Xst, Yst, mask, device, log, label, seed):
+    """One CNN on images Xtr [N, H, W] (uint8, on device) and targets Ytr [N, C, F, 2], stopped early on the
+    loss over (Xst, Yst). Returns the model at its best epoch, that epoch and the history."""
     torch.manual_seed(seed)
     C, F = Ytr.shape[1], Ytr.shape[2]
     model = GeoCNN(n_channels=C, n_bins=F, width=args.width, blocks=args.blocks, hidden=args.hidden,
@@ -164,24 +198,24 @@ def train_cnn(args, Xtr, Ytr, Xva, Yva, mask, device, log, label, seed):
         return 2.0 * ((pred - y)[:, :, mask] ** 2).mean()
 
     @torch.no_grad()
-    def val_loss():
+    def stop_loss():
         model.eval()
         tot = 0.0
-        for i in range(0, len(Xva), 1000):
-            xb = Xva[i:i + 1000].float().unsqueeze(1)
-            tot += float(loss_fn(model(xb), Yva[i:i + 1000])) * len(xb)
-        return tot / len(Xva)
+        for i in range(0, len(Xst), 1000):
+            xb = Xst[i:i + 1000].float().unsqueeze(1)
+            tot += float(loss_fn(model(xb), Yst[i:i + 1000])) * len(xb)
+        return tot / len(Xst)
 
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     steps = max(len(Xtr) // args.batch_size, 1)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, epochs=args.epochs, steps_per_epoch=steps,
                                                 pct_start=0.1, div_factor=10, final_div_factor=100)
     gen = torch.Generator(device=device).manual_seed(seed)
-    s_power = float((Yva[:, :, mask] ** 2).sum(-1).mean())  # mean |S|^2 on validation, for NMSE
-    v = val_loss()
+    s_power = float((Yst[:, :, mask] ** 2).sum(-1).mean())  # mean |S|^2 on the early-stopping slice, for NMSE
+    v = stop_loss()
     best = (v, 0, copy.deepcopy(model.state_dict()))
-    history = [dict(epoch=0, train=None, val=v, val_nmse=v / s_power)]
-    log(f"[{label}] epoch   0  (mean spectrum)  val |dS|^2 {v:.5f}  NMSE {v / s_power:.4f}")
+    history = [dict(epoch=0, train=None, stop=v, stop_nmse=v / s_power)]
+    log(f"[{label}] epoch   0  (mean spectrum)  early-stopping |dS|^2 {v:.5f}  NMSE {v / s_power:.4f}")
     for epoch in range(1, args.epochs + 1):
         model.train()
         t0, running = time.time(), 0.0
@@ -197,9 +231,9 @@ def train_cnn(args, Xtr, Ytr, Xva, Yva, mask, device, log, label, seed):
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step(); sched.step()
             running += loss.item()
-        v = val_loss()
-        history.append(dict(epoch=epoch, train=running / steps, val=v, val_nmse=v / s_power))
-        log(f"[{label}] epoch {epoch:3d}  train {running / steps:.5f}  val {v:.5f}  NMSE {v / s_power:.4f}  "
+        v = stop_loss()
+        history.append(dict(epoch=epoch, train=running / steps, stop=v, stop_nmse=v / s_power))
+        log(f"[{label}] epoch {epoch:3d}  train {running / steps:.5f}  early-stopping {v:.5f}  NMSE {v / s_power:.4f}  "
             f"lr {sched.get_last_lr()[0]:.1e}  {time.time() - t0:.0f}s")
         if v < best[0]:
             best = (v, epoch, copy.deepcopy(model.state_dict()))
@@ -214,9 +248,12 @@ def run(args, data):
     if device == "cuda":
         torch.backends.cudnn.benchmark = True
     T0, T, K = args.tg_start, args.tg_end, args.folds
+    ts = args.seed if args.train_seed is None else args.train_seed
     if K < 2:
         raise ValueError("--folds must be at least 2: the fusions need spectra from CNNs that never saw the structure")
-    tag = args.tag or f"{os.path.splitext(os.path.basename(args.mat))[0]}_geo_cnn"
+    if args.cnn_stop < 1:
+        raise ValueError("--cnn_stop must be at least 1: the CNNs stop early on those structures")
+    tag = args.tag or f"{os.path.splitext(os.path.basename(args.mat))[0]}_geo_cnn_s{ts}"
     for sub in ("results", "logs", "checkpoints", "predictions"):
         os.makedirs(os.path.join(args.out_dir, sub), exist_ok=True)
     log_f = open(os.path.join(args.out_dir, "logs", f"{tag}.txt"), "a")
@@ -228,6 +265,7 @@ def run(args, data):
     t_start = time.time()
     tr, te, deembed = data["tr"], data["te"], data["deembed"]
     n_pts = te.shape[-1]
+    dt = float(data["t"][1] - data["t"][0])
     A, f_bins, t_op = build_operator_numpy(args.input_file, n_points=n_pts, max_time=args.max_time,
                                            taper_ratio=args.taper_ratio)
     assert np.allclose(t_op, data["t"]), "the pulse grid differs from the dataset's time axis"
@@ -250,44 +288,55 @@ def run(args, data):
         f"{max(err_tr, err_te):.1e} (worst relative error); model frame: de-embedded by {args.frame_fs:g} fs; "
         f"device {device}")
 
+    # roles: validation (never seen by the CNNs), early-stopping slice, folds of the rest, one CNN drawn per structure
     vi, ti = split(len(tr), args.val_frac, args.seed)
     if args.max_train:
         ti = ti[:args.max_train]
-    fo = folds_of(len(ti), K, args.seed)
+    order = np.random.default_rng(ts + 3).permutation(len(ti))
+    stop, pool = ti[order[:args.cnn_stop]], ti[order[args.cnn_stop:]]
+    fo = folds_of(len(pool), K, ts)
+    draw = np.random.default_rng(ts + 5)
+    pick = dict(stop=draw.integers(0, K, len(stop)), val=draw.integers(0, K, len(vi)), test=draw.integers(0, K, len(te)))
+    meta = meta_of(args, data, valid, ts, vi, ti, stop, pool, fo)
     todo = list(range(K)) if args.fold == "all" else sorted({int(k) for k in args.fold.split(",")})
     tgt = lambda S: torch.as_tensor(np.stack([S.real, S.imag], -1), dtype=torch.float32)
     mask = torch.as_tensor(valid, device=device)
     fold_path = lambda k: os.path.join(args.out_dir, "predictions", f"{tag}_fold{k}.npz")
-    Xva = torch.as_tensor(data["img_tr"][vi], dtype=torch.uint8).to(device)
-    Yva = tgt(S_tr[vi]).to(device)
+    Xst = torch.as_tensor(data["img_tr"][stop], dtype=torch.uint8).to(device)
+    Yst = tgt(S_tr[stop]).to(device)
     tta = not args.no_tta
     log(f"[model] GeoCNN width {args.width} (x1, x2, x4, x8), {args.blocks} blocks per stage, hidden {args.hidden}, "
-        f"dropout {args.dropout}; augmentation {args.aug}; {K} cross-fitted CNNs on {len(ti)} fitting structures, "
-        f"validation {len(vi)}, test {len(te)}")
+        f"dropout {args.dropout}; augmentation {args.aug}; {K} cross-fitted CNNs on {len(pool)} fitting structures, "
+        f"stopping early on {len(stop)} others; validation {len(vi)} (never seen by the CNNs), test {len(te)}; "
+        f"training seed {ts}")
     for k in todo:
-        if os.path.exists(fold_path(k)) and not args.rerun:
-            log(f"[fold {k}] saved already ({os.path.relpath(fold_path(k), ROOT)}); --rerun trains it again")
+        path = fold_path(k)
+        if os.path.exists(path) and not args.rerun:
+            check_meta(json.loads(str(np.load(path)["meta"])), meta, os.path.relpath(path, ROOT))
+            log(f"[fold {k}] saved already with the same arguments; reused")
             continue
-        tk, hk = ti[fo != k], ti[fo == k]
+        tk, hk = pool[fo != k], pool[fo == k]
         log(f"[fold {k}] CNN on {len(tk)} fitting structures; it predicts the other {len(hk)} (out of fold)")
         t0 = time.time()
         Xk = torch.as_tensor(data["img_tr"][tk], dtype=torch.uint8).to(device)
         Yk = tgt(S_tr[tk]).to(device)
-        model, best_epoch, history = train_cnn(args, Xk, Yk, Xva, Yva, mask, device, log, f"fold {k}", args.seed + k)
+        model, best_epoch, history = train_cnn(args, Xk, Yk, Xst, Yst, mask, device, log, f"fold {k}", 1000 * ts + k)
         del Xk, Yk
         preds = {}
-        for name, imgs in (("hold", data["img_tr"][hk]), ("val", data["img_tr"][vi]), ("test", data["img_te"])):
+        for name, imgs in (("hold", data["img_tr"][hk]), ("stop", data["img_tr"][stop]),
+                           ("val", data["img_tr"][vi]), ("test", data["img_te"])):
             Pk = predict(model, imgs, device, tta=tta)
             Pk[:, :, ~valid] = 0.0
             preds[name] = Pk.astype(np.complex64)
-        n_val, n_hold = s_nmse(preds["val"], S_tr[vi], valid), s_nmse(preds["hold"], S_tr[hk], valid)
+        n_hold, n_val = s_nmse(preds["hold"], S_tr[hk], valid), s_nmse(preds["val"], S_tr[vi], valid)
         torch.save(dict(state_dict=model.state_dict(), args=vars(args), fold=k, valid=valid, f_bins=f_bins,
-                        frame_fs=args.frame_fs), os.path.join(args.out_dir, "checkpoints", f"{tag}_fold{k}.pt"))
-        np.savez(fold_path(k), hold=hk, P_hold=preds["hold"], P_val=preds["val"], P_test=preds["test"],
-                 best_epoch=best_epoch, val_nmse=n_val, hold_nmse=n_hold, history=json.dumps(history),
-                 n_params=sum(p.numel() for p in model.parameters()))
-        log(f"[fold {k}] best epoch {best_epoch}: S(f) NMSE {n_val:.4f} on validation, {n_hold:.4f} on its "
-            f"{len(hk)} held-out structures (valid bins{', symmetric views' if tta else ''}; "
+                        frame_fs=args.frame_fs, meta=meta),
+                   os.path.join(args.out_dir, "checkpoints", f"{tag}_fold{k}.pt"))
+        np.savez(path, hold=hk, P_hold=preds["hold"], P_stop=preds["stop"], P_val=preds["val"], P_test=preds["test"],
+                 best_epoch=best_epoch, hold_nmse=n_hold, val_nmse=n_val, history=json.dumps(history),
+                 n_params=sum(p.numel() for p in model.parameters()), meta=json.dumps(meta))
+        log(f"[fold {k}] best epoch {best_epoch}: S(f) NMSE {n_hold:.4f} on its {len(hk)} held-out structures, "
+            f"{n_val:.4f} on validation (valid bins{', symmetric views' if tta else ''}; "
             f"{(time.time() - t0) / 60:.1f} min)")
         del model
     missing = [k for k in range(K) if not os.path.exists(fold_path(k))]
@@ -296,39 +345,46 @@ def run(args, data):
         log_f.close()
         return None
 
-    # assemble: out of fold for the fitting structures, the folds' mean for validation and test
+    # assemble: every structure gets the prediction of one CNN that never trained on it
     P_tr = np.zeros_like(S_tr)
     seen = np.zeros(len(S_tr), dtype=int)
-    P_va, P_te, folds_info = 0.0, 0.0, []
+    per, folds_info = dict(stop=[], val=[], test=[]), []
     for k in range(K):
         z = np.load(fold_path(k))
+        check_meta(json.loads(str(z["meta"])), meta, os.path.relpath(fold_path(k), ROOT))
         P_tr[z["hold"]] = z["P_hold"]
         seen[z["hold"]] += 1
-        P_va = P_va + z["P_val"].astype(complex) / K
-        P_te = P_te + z["P_test"].astype(complex) / K
-        folds_info.append(dict(fold=k, best_epoch=int(z["best_epoch"]), val_nmse=float(z["val_nmse"]),
-                               hold_nmse=float(z["hold_nmse"]), n_hold=int(len(z["hold"])), n_params=int(z["n_params"])))
-    if not (np.all(seen[ti] == 1) and seen.sum() == len(ti)):
+        for name in per:
+            per[name].append(z[f"P_{name}"])
+        folds_info.append(dict(fold=k, best_epoch=int(z["best_epoch"]), hold_nmse=float(z["hold_nmse"]),
+                               val_nmse=float(z["val_nmse"]), n_hold=int(len(z["hold"])), n_params=int(z["n_params"])))
+    if not (np.all(seen[pool] == 1) and seen.sum() == len(pool)):
         raise RuntimeError(f"the saved folds do not cover the fitting structures once each: delete "
-                           f"predictions/{tag}_fold*.npz and run again (folds from another setting?)")
-    P_tr[vi] = P_va
+                           f"predictions/{tag}_fold*.npz and run again")
+    single = {n: np.stack(v)[pick[n], np.arange(len(pick[n]))].astype(complex) for n, v in per.items()}
+    mean = {n: np.stack(v).astype(complex).mean(0) for n, v in per.items() if n != "stop"}
+    P_tr[stop], P_tr[vi] = single["stop"], single["val"]
+    P_te = single["test"]
 
     # scores in the file's own frame
     back = np.ones(F, complex)
     back[valid] = 1.0 / rot
-    Pf_te, Sf_te = P_te * back, S_te * back
+    Sf_te = S_te * back
     spectral = fd.SpectralError(te, data["t"], deembed, args.input_file, args.max_time, args.taper_ratio)
-    rfft_f = np.fft.rfftfreq(n_pts, d=(data["t"][1] - data["t"][0]) * 1e-15) / 1e12
+    rfft_f = np.fft.rfftfreq(n_pts, d=dt * 1e-15) / 1e12
     flat_bins = np.isin(np.round(f_bins, 6), np.round(rfft_f[spectral.flat], 6))
     assert flat_bins.sum() == spectral.flat.sum(), "the untapered band is not on the operator's bins"
-    full = traces(Pf_te, M, valid)
-    s_direct = s_nmse(Pf_te, Sf_te, flat_bins)
-    s_model = spectral(full)
-    test = trace_metrics(full[:, :, T0:T], te[:, :, T0:T].astype(np.float64))
-    del full
-    per_ch = [s_nmse(Pf_te[:, c:c + 1], Sf_te[:, c:c + 1], flat_bins) for c in range(C)]
-    val_nmse = s_nmse(P_va, S_tr[vi], valid)
-    oof_nmse = s_nmse(P_tr[ti], S_tr[ti], valid)
+
+    def scores(P):
+        Pf = P * back
+        full = traces(Pf, M, valid)
+        return dict(s_nmse_flat=s_nmse(Pf, Sf_te, flat_bins), s_nmse_model=spectral(full),
+                    s_nmse_flat_per_channel=[s_nmse(Pf[:, c:c + 1], Sf_te[:, c:c + 1], flat_bins) for c in range(C)],
+                    target=trace_metrics(full[:, :, T0:T], te[:, :, T0:T].astype(np.float64)))
+
+    test_single, test_mean = scores(P_te), scores(mean["test"])
+    val_single, val_mean = s_nmse(single["val"], S_tr[vi], valid), s_nmse(mean["val"], S_tr[vi], valid)
+    fit_nmse = s_nmse(P_tr[ti], S_tr[ti], valid)
 
     R = to_real((S_tr[ti] - P_tr[ti])[:, :, valid]).reshape(len(ti), -1)
     res_bias = R.mean(0)
@@ -337,28 +393,32 @@ def run(args, data):
     np.savez(os.path.join(args.out_dir, "predictions", f"{tag}.npz"),
              S_pred_train=P_tr.astype(np.complex64), S_true_train=S_tr.astype(np.complex64),
              S_pred_test=P_te.astype(np.complex64), S_true_test=S_te.astype(np.complex64),
-             fit_idx=ti, val_idx=vi, fold=fo, f_bins=f_bins, valid=valid, frame_fs=args.frame_fs, folds=K,
-             res_bias=res_bias, res_cov=res_cov, pop_mean=s_fit.mean(0), pop_cov=np.cov(s_fit, rowvar=False),
+             S_pred_val_mean=mean["val"].astype(np.complex64), S_pred_test_mean=mean["test"].astype(np.complex64),
+             fit_idx=ti, val_idx=vi, stop_idx=stop, pool_idx=pool, fold=fo, f_bins=f_bins, valid=valid,
+             frame_fs=args.frame_fs, folds=K, train_seed=ts, res_bias=res_bias, res_cov=res_cov,
+             pop_mean=s_fit.mean(0), pop_cov=np.cov(s_fit, rowvar=False),
              img_test_hash=array_hash(data["img_te"]), img_val_hash=array_hash(data["img_tr"][vi]),
-             mat=os.path.basename(args.mat), deembed_fs=deembed, tag=tag)
-    dt = float(data["t"][1] - data["t"][0])
-    res = dict(tag=tag, mat=os.path.basename(args.mat), deembed_fs=deembed, frame_fs=args.frame_fs,
-               target=[T0, T], target_fs=[T0 * dt, T * dt], n_fit=len(ti), n_val=len(vi), n_test=len(te),
-               folds=folds_info, args=vars(args),
-               val=dict(s_nmse_valid_bins=val_nmse, tta=tta), out_of_fold=dict(s_nmse_valid_bins=oof_nmse),
-               test=dict(s_nmse_flat=s_direct, s_nmse_model=s_model, s_nmse_flat_per_channel=per_ch,
-                         target=test, flat_band_thz=spectral.flat_band_thz),
+             mat=os.path.basename(args.mat), deembed_fs=deembed, tag=tag, meta=json.dumps(meta))
+    res = dict(tag=tag, mat=os.path.basename(args.mat), deembed_fs=deembed, frame_fs=args.frame_fs, train_seed=ts,
+               target=[T0, T], target_fs=[T0 * dt, T * dt], n_fit=len(ti), n_cnn_pool=len(pool), n_cnn_stop=len(stop),
+               n_val=len(vi), n_test=len(te), folds=folds_info, args=vars(args), meta=meta,
+               fitting=dict(s_nmse_valid_bins=fit_nmse), val=dict(single=val_single, mean=val_mean, tta=tta),
+               test=dict(single=test_single, mean=test_mean, flat_band_thz=spectral.flat_band_thz),
                recovery_worst_rel_error=max(err_tr, err_te), n_valid_bins=int(valid.sum()),
                minutes_last_run=(time.time() - t_start) / 60)
     with open(os.path.join(args.out_dir, "results", f"{tag}.json"), "w") as f:
         json.dump(res, f, indent=2)
-    log(f"[cnn] S(f) NMSE over the valid bins: out of fold {oof_nmse:.4f} (single CNNs), validation {val_nmse:.4f} "
-        f"(mean of the {K} CNNs" + (", symmetric views)" if tta else ")"))
-    log(f"[test] no simulation: S(f) NMSE over {spectral.flat_band_thz[0]:.0f}-{spectral.flat_band_thz[1]:.0f} THz "
-        f"{s_direct:.4f} (through the operator trace: {s_model:.4f}); per channel xx/xy/yy "
-        + " / ".join(f"{v:.4f}" for v in per_ch))
-    log(f"[test] no simulation: target y[{T0}:{T}] R2 {test['r2']:.4f}  block NMSE "
-        + " ".join(f"{b:.3f}" for b in test["block_nmse"]))
+    band = spectral.flat_band_thz
+    log(f"[cnn] S(f) NMSE over the valid bins, each structure predicted by a CNN that never trained on it: fitting "
+        f"{fit_nmse:.4f}; validation {val_single:.4f} with one CNN each (the fusions' input), {val_mean:.4f} with the "
+        f"mean of the {K}" + (" (symmetric views)" if tta else ""))
+    log(f"[test] no simulation, one CNN per structure: S(f) NMSE over {band[0]:.0f}-{band[1]:.0f} THz "
+        f"{test_single['s_nmse_flat']:.4f} (through the operator trace: {test_single['s_nmse_model']:.4f}); per channel "
+        "xx/xy/yy " + " / ".join(f"{v:.4f}" for v in test_single["s_nmse_flat_per_channel"]))
+    log(f"[test] no simulation, one CNN per structure: target y[{T0}:{T}] R2 {test_single['target']['r2']:.4f}  "
+        "block NMSE " + " ".join(f"{b:.3f}" for b in test_single["target"]["block_nmse"]))
+    log(f"[test] for reference, the mean of the {K} CNNs: S(f) NMSE {test_mean['s_nmse_flat']:.4f}, "
+        f"target R2 {test_mean['target']['r2']:.4f}")
     log(f"[saved] results/{tag}.json  logs/{tag}.txt  checkpoints/{tag}_fold*.pt  predictions/{tag}.npz")
     log_f.close()
     return res

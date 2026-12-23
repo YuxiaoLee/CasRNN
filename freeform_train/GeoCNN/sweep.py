@@ -6,10 +6,12 @@ utils/window_sweep.py scores ridge and the FD-PINN scores itself: R^2 = 1 - MSE 
 the fixed target y[tg_start:tg_end], and the S(f) error of the recorded trace completed up to tg_end.
 
 * FD-PINN + geometry (fusion.py): the FD-PINN whose correction also sees the CNN's spectrum, trained
-  at each window like the FD-PINN sweep. A run already saved is skipped, so a job stopped by its time
-  limit carries on when submitted again.
+  at each window like the FD-PINN sweep. At the windows in --nogeo_prefixes, the FD-PINN without geometry
+  is trained too, with the same training seed: the seed-matched comparison for error bars. A run saved
+  with the same arguments is reused, so a job stopped by its time limit carries on when submitted again;
+  one saved with other arguments stops the sweep (--rerun trains it again).
 * Gaussian fusion (model/GeoCNN.py): the CNN's spectrum as a Gaussian prior, its error covariance from
-  the fitting structures' out-of-fold residuals, updated with the window through the exact operator.
+  the residuals of the fitting structures' single-CNN predictions (the kind the test structures get), updated with the window through the exact operator.
   The covariance shrinkage and the noise level are picked per window on the validation set. With the
   population's mean and covariance instead (no geometry), the same update is the best linear predictor
   from the window: a check on the machinery, printed and saved but not tabulated.
@@ -23,8 +25,9 @@ From the repo root, after train.py:
     python freeform_train/GeoCNN/sweep.py --mat dataset/freeform_data.mat --prefixes 400   # report benchmark
     python freeform_train/GeoCNN/sweep.py --collect                                        # tables only
 
-Writes results/<file>_p<p>_geo.json and logs/ (one per FD-PINN + geometry run), results/sweep_<file>.json
-and .md and, for more than one window, docs/figs/geo_cnn_sweep_<file>.png.
+Writes results/<file>_p<p>_<geo|nogeo>_s<seed>.json and logs/ (one per trained run),
+results/sweep_<file>_s<seed>.json and .md and, for more than one window, docs/figs/geo_cnn_sweep_<file>_s<seed>.png.
+seeds.py combines the sweeps of several training seeds.
 """
 import argparse
 import importlib.util
@@ -55,7 +58,8 @@ fds = _load(os.path.join(FD_DIR, "sweep.py"), "fd_pinn_sweep")
 geo = _load(os.path.join(HERE, "train.py"), "geo_cnn_train")
 fus = _load(os.path.join(HERE, "fusion.py"), "geo_cnn_fusion")
 
-LABEL = dict(ridge="ridge (report)", pinn="FD-PINN, poles", free="FD-PINN, no poles", learned="FD-PINN + geometry",
+LABEL = dict(ridge="ridge (report)", pinn="FD-PINN, poles", free="FD-PINN, no poles", nogeo="FD-PINN, no poles, this seed",
+             learned="FD-PINN + geometry",
              gauss="Gaussian fusion", pop="population prior")
 
 
@@ -68,7 +72,9 @@ def build_parser():
                     help="Gaussian fusion: noise variances to pick from, relative to the mean diagonal of B^T B")
     ap.add_argument("--shrink_grid", default="0,0.1,0.25,0.5,0.8",
                     help="Gaussian fusion: shrinkages of the prior covariance toward its diagonal to pick from")
-    ap.add_argument("--no_learned", action="store_true", help="skip FD-PINN + geometry (no training)")
+    ap.add_argument("--nogeo_prefixes", default="",
+                    help="windows at which to also train the FD-PINN without geometry, with the same training seed")
+    ap.add_argument("--no_learned", action="store_true", help="train nothing: the Gaussian fusion and saved runs only")
     ap.add_argument("--collect", action="store_true", help="no training: tables and figure from saved runs")
     ap.add_argument("--rerun", action="store_true", help="train FD-PINN + geometry again where a run is saved")
     ap.add_argument("--no_fig", action="store_true")
@@ -115,10 +121,12 @@ def window_to_match(windows_fs, err, level):
 
 def main():
     args = build_parser().parse_args()
+    ts = args.seed if args.train_seed is None else args.train_seed
     stem = os.path.splitext(os.path.basename(args.mat))[0]
     prefixes = [int(p) for p in args.prefixes.split(",")]
+    nogeo_prefixes = [int(p) for p in args.nogeo_prefixes.split(",") if p]
     T0, T = args.tg_start, args.tg_end
-    assert max(prefixes) <= T0, "every window must end before the fixed target starts"
+    assert max(prefixes + nogeo_prefixes) <= T0, "every window must end before the fixed target starts"
     grid = [float(g) for g in args.sigma_grid.split(",")]
     shrink_grid = [float(g) for g in args.shrink_grid.split(",")]
     os.makedirs(os.path.join(args.out_dir, "results"), exist_ok=True)
@@ -135,8 +143,15 @@ def main():
 
     Pz = np.load(args.pred)
     assert np.allclose(Pz["f_bins"], f_bins) and np.array_equal(Pz["valid"], valid), "predictions are on other bins"
-    vi = Pz["val_idx"]
-    assert np.array_equal(vi, geo.split(len(tr), args.val_frac, args.seed)[0]), "not the baselines' validation split"
+    vi, ti = geo.split(len(tr), args.val_frac, args.seed)
+    if args.max_train:
+        ti = ti[:args.max_train]
+    if not (np.array_equal(Pz["val_idx"], vi) and np.array_equal(Pz["fit_idx"], ti)):
+        raise ValueError(f"{args.pred} was made for other fitting or validation structures than this run's: check "
+                         "--seed, --val_frac and --max_train against train.py's")
+    pred_id = fus.pred_identity(Pz)
+    if "train_seed" in Pz and int(Pz["train_seed"]) != ts:
+        print(f"[note] the CNNs were trained with seed {int(Pz['train_seed'])}; the fusions use seed {ts}", flush=True)
     rot = frame_factor(f_bins[valid], float(Pz["frame_fs"]), d)
     vec = lambda S: to_real(S[:, :, valid].astype(complex) * rot).reshape(len(S), -1)
     mu_te, s_te = vec(Pz["S_pred_test"]), vec(Pz["S_true_test"])
@@ -150,8 +165,8 @@ def main():
             raise ValueError(f"{args.pred}'s {name} spectra do not reproduce {args.mat}'s traces (relative error "
                              f"{err:.1e}): another split, structure order or file")
     print(f"[data] {args.mat}: de-embedded by {d:g} fs; CNN spectra from {os.path.basename(args.pred)} "
-          f"(trained on {Pz['mat']}, frame {float(Pz['frame_fs']):g} fs, {int(Pz['folds'])} cross-fitted CNNs); "
-          f"checked against this file's traces", flush=True)
+          f"(trained on {Pz['mat']}, frame {float(Pz['frame_fs']):g} fs, {int(Pz['folds'])} cross-fitted CNNs, one per "
+          f"structure); checked against this file's traces; training seed {ts}", flush=True)
 
     R = frame_rotation(f_bins[valid], float(Pz["frame_fs"]), d, C)
     bias, Sigma_res = R @ Pz["res_bias"], R @ Pz["res_cov"] @ R.T
@@ -184,17 +199,34 @@ def main():
           + " ".join(f"{b:.3f}" for b in geo_only["target"]["block_nmse"])
           + f"  S(f) NMSE {geo_only['s_nmse_model']:.4f}", flush=True)
 
-    learned, feats = {}, None
-    for p in prefixes:
-        path = os.path.join(args.out_dir, "results", f"{stem}_p{p}_geo.json")
+    feats = None
+
+    def trained(p, no_geo):
+        """A saved run with the same arguments, or a new one (None with --collect or --no_learned)."""
+        nonlocal feats
+        a = argparse.Namespace(**vars(args))
+        a.prefix, a.head, a.no_geo = p, "free", no_geo
+        a.tag = f"{stem}_p{p}_{'nogeo' if no_geo else 'geo'}_s{ts}"
+        path = os.path.join(args.out_dir, "results", f"{a.tag}.json")
+        key = fus.run_key(a, pred_id)
         if os.path.exists(path) and not args.rerun:
-            learned[p] = json.load(open(path))
-        elif not (args.collect or args.no_learned):
-            feats = fus.geo_features(Pz, args.geo_pcs) if feats is None else feats
-            a = argparse.Namespace(**vars(args))
-            a.prefix, a.tag, a.head = p, f"{stem}_p{p}_geo", "free"
-            print(f"\n[sweep] FD-PINN + geometry at window {p} ({p * dt:.1f} fs)", flush=True)
-            learned[p] = fus.run(a, data, feats, spectral)
+            res = json.load(open(path))
+            saved = res.get("key") or {}
+            diff = {k: (saved.get(k), key.get(k)) for k in sorted(set(saved) | set(key)) if saved.get(k) != key.get(k)}
+            if diff:
+                raise RuntimeError(f"{fds.shown(path)} was made with other arguments (saved, now): {diff}. Delete it, "
+                                   "or pass --rerun to train it again.")
+            return res
+        if args.collect or args.no_learned:
+            return None
+        if not no_geo and feats is None:
+            feats = fus.geo_features(Pz, args.geo_pcs)
+        print(f"\n[sweep] FD-PINN {'without geometry' if no_geo else '+ geometry'} at window {p} ({p * dt:.1f} fs), "
+              f"training seed {ts}", flush=True)
+        return fus.run(a, data, None if no_geo else feats, spectral)
+
+    learned = {p: trained(p, False) for p in prefixes}
+    nogeo = {p: trained(p, True) for p in nogeo_prefixes}
 
     ridge = ridge_rows(args, stem, prefixes, data, spectral)
     pinn = pinn_rows(stem, (T0, T))
@@ -217,6 +249,10 @@ def main():
             row.update(learned_r2=lr_["test"]["r2"], s_learned=lr_["spectral"]["s_nmse_completion"],
                        s_learned_model=lr_["spectral"]["s_nmse_model"], learned_block_nmse=lr_["test"]["block_nmse"],
                        learned_best_epoch=lr_["best_epoch"], learned_tau_fs=lr_["tau_port_fs"])
+        ng = nogeo.get(p)
+        if ng:
+            row.update(nogeo_r2=ng["test"]["r2"], s_nogeo=ng["spectral"]["s_nmse_completion"],
+                       nogeo_block_nmse=ng["test"]["block_nmse"], nogeo_best_epoch=ng["best_epoch"])
         row["s_geo_spliced"] = score(mu_te_b, p, model=False)["s_nmse_completion"]
         y_obs_va = y_va[:, :, :p].reshape(len(y_va), -1)
         y_obs_te = te[:, :, :p].astype(np.float64).reshape(len(te), -1)
@@ -231,11 +267,11 @@ def main():
         rows.append(row)
         fmt = lambda k, n=4: "  –  " if row.get(k) is None else f"{row[k]:.{n}f}"
         print(f"[window {p:3d} = {p * dt:4.1f} fs] R2 ridge {fmt('ridge_r2', 3)}  PINN {fmt('pinn_r2', 3)}/{fmt('free_r2', 3)}  "
-              f"+geometry {fmt('learned_r2', 3)}  Gaussian {fmt('gauss_r2', 3)}  population {fmt('pop_r2', 3)} | "
+              f"no geometry (seed {ts}) {fmt('nogeo_r2', 3)}  +geometry {fmt('learned_r2', 3)}  Gaussian {fmt('gauss_r2', 3)}  population {fmt('pop_r2', 3)} | "
               f"S(f) truncation {fmt('s_truncation')}  ridge {fmt('s_ridge')}  PINN {fmt('s_pinn')}/{fmt('s_free')}  "
-              f"+geometry {fmt('s_learned')}  Gaussian {fmt('s_gauss')}  population {fmt('s_pop')}", flush=True)
+              f"no geometry {fmt('s_nogeo')}  +geometry {fmt('s_learned')}  Gaussian {fmt('s_gauss')}  population {fmt('s_pop')}", flush=True)
 
-    summary = dict(mat=os.path.basename(args.mat), deembed_fs=d, dt_fs=dt, target=[T0, T],
+    summary = dict(mat=os.path.basename(args.mat), deembed_fs=d, dt_fs=dt, train_seed=ts, target=[T0, T],
                    target_fs=[T0 * dt, T * dt], cnn=os.path.basename(args.pred), cnn_trained_on=str(Pz["mat"]),
                    flat_band_thz=spectral.flat_band_thz, n_test=len(te), n_val=len(vi), geometry_only=geo_only,
                    population_prior_vs_ridge_r2=[None if r.get("ridge_r2") is None else r["pop_r2"] - r["ridge_r2"]
@@ -243,27 +279,31 @@ def main():
     if all(r.get("s_learned") is not None and r.get("s_free") is not None for r in rows):
         ch = [r["s_learned"] / r["s_free"] - 1.0 for r in rows]
         summary["learned_vs_free_s_change"] = [min(ch), max(ch)]
+    pairs = [r["s_learned"] / r["s_nogeo"] - 1.0 for r in rows if r.get("s_learned") and r.get("s_nogeo")]
+    if pairs:
+        summary["learned_vs_nogeo_s_change"] = [min(pairs), max(pairs)]
     if len(prefixes) > 1:
         w = [r["window_fs"] for r in rows]
         level = rows[-1]["s_truncation"]
         summary["window_to_match_truncation"] = dict(
             level=level, truncation_window_fs=w[-1],
             **{k: window_to_match(w, [r.get(f"s_{k}") for r in rows], level)
-               for k in ("ridge", "pinn", "free", "learned", "gauss") if all(r.get(f"s_{k}") is not None for r in rows)})
+               for k in ("ridge", "pinn", "free", "nogeo", "learned", "gauss")
+               if all(r.get(f"s_{k}") is not None for r in rows)})
     if len(prefixes) == 1:
         pth = os.path.join(FD_DIR, "results", f"{stem}_p{prefixes[0]}_poles.json")
         if os.path.exists(pth):
             summary["pinn_block_nmse"] = json.load(open(pth))["test"]["block_nmse"]
     text = table(summary)
     print("\n" + text)
-    base = os.path.join(args.out_dir, "results", f"sweep_{stem}")
+    base = os.path.join(args.out_dir, "results", f"sweep_{stem}_s{ts}")
     with open(base + ".md", "w") as f:
         f.write(text + "\n")
     with open(base + ".json", "w") as f:
         json.dump(summary, f, indent=2)
     print(f"[saved] {fds.shown(base)}.md and .json")
     if len(prefixes) > 1 and not args.no_fig:
-        png = os.path.join(ROOT, "docs", "figs", f"geo_cnn_sweep_{stem}.png")
+        png = os.path.join(ROOT, "docs", "figs", f"geo_cnn_sweep_{stem}_s{ts}.png")
         os.makedirs(os.path.dirname(png), exist_ok=True)
         plot(summary).savefig(png, dpi=200, bbox_inches="tight")
         print(f"[saved] {fds.shown(png)}")
@@ -277,8 +317,10 @@ def table(s):
     band = s["flat_band_thz"]
     shift = f", de-embedded by {d:g} fs (simulation time = window + {d:g} fs)" if d else ""
     head = lambda cols: ["| Window (fs) | Simulation (fs) | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
-    cols = [LABEL[k] for k in ("ridge", "pinn", "free", "learned", "gauss")]
-    out = [f"### {s['mat']}{shift}", "",
+    keys = ["ridge", "pinn", "free"] + (["nogeo"] if any(r.get("nogeo_r2") is not None for r in rows) else []) \
+        + ["learned", "gauss"]
+    cols = [LABEL[k] for k in keys]
+    out = [f"### {s['mat']}{shift}, training seed {s.get('train_seed')}", "",
            f"{s['n_test']} test traces. CNN spectra: {s['cnn']} (cross-fitted CNNs from the images). FD-PINN + "
            "geometry = the FD-PINN (no poles) whose correction also sees the CNN's spectrum; Gaussian fusion = the "
            "CNN's spectrum updated with the window through the exact operator. Ridge = the report's per-channel ridge.", "",
@@ -288,27 +330,31 @@ def table(s):
     out += head(cols)
     for r in rows:
         out.append(f"| {r['window_fs']:.1f} | {r['sim_time_fs']:.1f} | " + " | ".join(
-            fmt(r.get(f"{k}_r2"), 3) for k in ("ridge", "pinn", "free", "learned", "gauss")) + " |")
+            fmt(r.get(f"{k}_r2"), 3) for k in keys) + " |")
     out += ["", f"S(f) NMSE over the untapered band ({band[0]:.0f}–{band[1]:.0f} THz), stopping at the window: plain "
             f"truncation, or the recorded trace completed up to y[{T}]:", ""]
     out += head(["Truncation"] + cols)
     for r in rows:
         out.append(f"| {r['window_fs']:.1f} | {r['sim_time_fs']:.1f} | {fmt(r['s_truncation'], 4)} | " + " | ".join(
-            fmt(r.get(f"s_{k}"), 4) for k in ("ridge", "pinn", "free", "learned", "gauss")) + " |")
+            fmt(r.get(f"s_{k}"), 4) for k in keys) + " |")
     out.append("")
     if s.get("learned_vs_free_s_change"):
         lo, hi = s["learned_vs_free_s_change"]
         out.append(f"S(f) error of FD-PINN + geometry relative to FD-PINN, no poles: {100 * lo:+.0f}% to {100 * hi:+.0f}% "
                    "across the windows.")
+    if s.get("learned_vs_nogeo_s_change"):
+        lo, hi = s["learned_vs_nogeo_s_change"]
+        out.append(f"S(f) error of FD-PINN + geometry relative to the FD-PINN trained with the same seed: "
+                   f"{100 * lo:+.0f}% to {100 * hi:+.0f}% across the windows where both ran.")
     m = s.get("window_to_match_truncation")
     if m:
         out.append(f"Window needed to match plain truncation at {m['truncation_window_fs']:.1f} fs (S(f) NMSE "
                    f"{m['level']:.4f}): " + ", ".join(f"{LABEL[k]} {fmt(m.get(k), 1)} fs"
-                                                    for k in ("ridge", "pinn", "free", "learned", "gauss") if k in m) + ".")
+                                                    for k in keys if k in m) + ".")
     if len(rows) == 1:
         r = rows[0]
         parts = [f"{LABEL[k]} " + " / ".join(f"{b:.3f}" for b in r[f"{k}_block_nmse"])
-                 for k in ("learned", "gauss") if r.get(f"{k}_block_nmse")]
+                 for k in ("nogeo", "learned", "gauss") if r.get(f"{k}_block_nmse")]
         if s.get("pinn_block_nmse"):
             parts.insert(0, f"{LABEL['pinn']} " + " / ".join(f"{b:.3f}" for b in s["pinn_block_nmse"]))
         out.append("Block NMSE of the target (200 samples each): " + "; ".join(parts) + ".")

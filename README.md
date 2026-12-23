@@ -140,17 +140,20 @@ sbatch freeform_train/FD_PINN/run_fd_pinn.sbatch   # benchmark + sweep on Explor
 image and predicts its spectrum S(f) on the same 50 in-band bins, so the geometry alone gives a trace
 with no simulation. It uses the cell's exact symmetries: the cell is periodic (circular padding, random
 shifts), and a 180° rotation leaves the response unchanged. Its targets are recovered from the stored
-traces through the operator, and three cross-fitted CNNs give every fitting structure a prediction from
-a CNN that never saw it. The sweep combines the geometry with the observed window in two ways and scores
-both as the FD-PINN is scored: the FD-PINN whose correction also sees the CNN's spectrum (32 leading
-principal components; it starts as the FD-PINN, with the geometry weights at zero), and a Gaussian update
-of the CNN's spectrum with the window through the exact operator.
+traces through the operator. Three cross-fitted CNNs, which stop early on a slice of the fitting set and
+never see the validation set, give every structure the prediction of a CNN that never trained on it, so
+the geometry input is alike in training, validation and test. The sweep combines the geometry with the
+observed window in two ways and scores both as the FD-PINN is scored: the FD-PINN whose correction also
+sees the CNN's spectrum (32 leading principal components; it starts as the FD-PINN, with the geometry
+weights at zero), and a Gaussian update of the CNN's spectrum with the window through the exact operator.
+Every output stores the arguments it was made with and is reused only with the same ones; `--train_seed`
+varies the training randomness while the split stays the baselines'.
 
 ```bash
-python freeform_train/GeoCNN/train.py    # three cross-fitted CNNs on the 20 fs file; geometry-only scores
-python freeform_train/GeoCNN/sweep.py    # both fusions at every window, next to ridge and the FD-PINN
-python freeform_train/GeoCNN/sweep.py --mat dataset/freeform_data.mat --prefixes 400   # report benchmark
-sbatch freeform_train/GeoCNN/run_geo_cnn.sbatch   # all of it on Explorer's gpu-short
+python freeform_train/GeoCNN/train.py    # three cross-fitted CNNs on the 20 fs file (training seed 42)
+python freeform_train/GeoCNN/sweep.py --nogeo_prefixes 50,100,200,400   # both fusions at every window
+python freeform_train/GeoCNN/seeds.py --train_seeds 42,43,44   # mean and spread over training seeds
+sbatch freeform_train/GeoCNN/run_geo_cnn.sbatch   # seeds 42, 43 and 44 on Explorer's gpu-short (a job array)
 ```
 
 The dielectric and graphene scripts use paths relative to the repo root:
