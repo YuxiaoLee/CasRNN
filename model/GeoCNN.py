@@ -246,6 +246,24 @@ class GaussianFusion:
         N = s.shape[0]
         return (np.ascontiguousarray(s).reshape(N * self.C, -1) @ self.M[:p].T).reshape(N, -1)
 
+    def posterior_cov(self, p, rel_sigma2):
+        """Posterior covariance of s given the window y[0:p]: L L^T - (L V) diag(lam / (lam + sigma^2)) (L V)^T.
+        Under one prior covariance it is the same for every structure; stopping.py scales it per structure."""
+        BV, lam, U = self.window(p)
+        s2 = rel_sigma2 * lam.mean()
+        return self.L @ self.L.T - (U * (lam / (lam + s2))) @ U.T
+
+    def scale_stats(self, mu, y_obs, p, rel_sigma2, kappa=10.0):
+        """Evidence about each structure's prior scale from its window. With B = M_p L = U_B diag(sqrt(lam)) V^T,
+        the window residual projected on U_B has components w_j ~ N(0, scale (lam_j + sigma^2)); the directions
+        the window measures (lam_j > kappa sigma^2) give q = sum_j w_j^2 / (lam_j + sigma^2), about scale times
+        their number. Returns (q [N], number of those directions)."""
+        BV, lam, U = self.window(p)
+        s2 = rel_sigma2 * lam.mean()
+        use = lam > kappa * s2
+        w2 = ((y_obs - self.observe(mu, p)) @ BV[:, use]) ** 2 / lam[use]
+        return (w2 / (lam[use] + s2)).sum(1), int(use.sum())
+
     def update(self, mu, y_obs, p, rel_sigma2):
         """Posterior means [N, D] for priors mu [N, D] and observed windows y_obs [N, C p]; the noise
         variance is rel_sigma2 x the mean diagonal of B^T B."""

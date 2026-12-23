@@ -149,7 +149,9 @@ weights at zero), and a Gaussian update of the CNN's spectrum with the window th
 Every output stores the arguments it was made with and is reused only with the same ones; `--train_seed`
 varies the training randomness while the split stays the baselines'. `--operator excitation` or `dft`
 replaces the generator's operator with one built from the data (`model/operators.py`), for data that has
-no generator; `run_geo_operator.sbatch` and `compare_operators.py` measure what that costs.
+no generator; `run_geo_operator.sbatch` and `compare_operators.py` measure what that costs. `stopping.py`
+(`run_geo_stopping.sbatch`, no GPU) tests a per-structure stopping rule built on the Gaussian fusion's
+uncertainty: how well it predicts each structure's error, and the simulation time it saves over fixed windows.
 
 ```bash
 python freeform_train/GeoCNN/train.py    # three cross-fitted CNNs on the 20 fs file (training seed 42)
